@@ -1,0 +1,9 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="theory/algebra.html">theory/algebra.html</file>
+        <file alias="theory/mod.html">theory/mod.html</file>
+        <file alias="theory/prime_numbers.html">theory/prime_numbers.html</file>
+        <file alias="theory/euclid.html">theory/euclid.html</file>
+        <file alias="theory/cpp.html">theory/cpp.html</file>
+    </qresource>
+</RCC>
