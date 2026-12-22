@@ -7,7 +7,7 @@
 
 namespace CryptoMath {
 
-constexpr std::int64_t kMaximumOperand = 1'000'000'000;
+constexpr std::int64_t maximumOperand = 1'000'000'000;
 
 enum class Algorithm {
     Euclid,

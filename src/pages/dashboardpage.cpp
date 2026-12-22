@@ -12,7 +12,7 @@
 using namespace std;
 
 DashboardPage::DashboardPage(NavigateCallback navigate, QWidget *parent)
-    : QWidget(parent), m_navigate(::move(navigate))
+    : QWidget(parent), mNavigate(::move(navigate))
 {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(32, 28, 32, 28);
@@ -23,23 +23,23 @@ DashboardPage::DashboardPage(NavigateCallback navigate, QWidget *parent)
 
     auto *lead = new QLabel(
         QStringLiteral("Учебная программа по математическим основам криптографии.\n\n"
-                       "В разделе «Теория» разобраны пять тем: алгебраические структуры, "
+                       "В разделе «Лекции» разобраны пять тем: алгебраические структуры, "
                        "сравнения по модулю, простые числа и функция Эйлера, алгоритм "
                        "Евклида и реализация на C++. В разделе «Практика» можно решать "
-                       "задания по шагам и сразу видеть, где допущена ошибка."), this);
+                       "случайные и введённые вручную задания с проверкой результата."), this);
     lead->setWordWrap(true);
 
     auto *buttons = new QHBoxLayout;
     auto *practice = new QPushButton(QStringLiteral("Начать практику"), this);
-    auto *theory = new QPushButton(QStringLiteral("Открыть теорию"), this);
-    auto *tasks = new QPushButton(QStringLiteral("База заданий"), this);
+    auto *theory = new QPushButton(QStringLiteral("Открыть лекции"), this);
+    auto *testing = new QPushButton(QStringLiteral("Перейти к тестам"), this);
     buttons->addWidget(practice);
     buttons->addWidget(theory);
-    buttons->addWidget(tasks);
+    buttons->addWidget(testing);
     buttons->addStretch();
 
     auto *note = new QLabel(
-        QStringLiteral("Карточки и история практики сохраняются в PostgreSQL для текущего профиля."),
+        QStringLiteral("Лекции, тесты и результаты доступны всей учебной группе."),
         this);
     note->setWordWrap(true);
     note->setObjectName(QStringLiteral("hint"));
@@ -51,12 +51,12 @@ DashboardPage::DashboardPage(NavigateCallback navigate, QWidget *parent)
     layout->addStretch();
 
     connect(practice, &QPushButton::clicked, this, [this] {
-        if (m_navigate) m_navigate(PracticePageIndex);
+        if (mNavigate) mNavigate(PracticePageIndex);
     });
     connect(theory, &QPushButton::clicked, this, [this] {
-        if (m_navigate) m_navigate(TheoryPageIndex);
+        if (mNavigate) mNavigate(TheoryPageIndex);
     });
-    connect(tasks, &QPushButton::clicked, this, [this] {
-        if (m_navigate) m_navigate(TasksPageIndex);
+    connect(testing, &QPushButton::clicked, this, [this] {
+        if (mNavigate) mNavigate(AssessmentPageIndex);
     });
 }

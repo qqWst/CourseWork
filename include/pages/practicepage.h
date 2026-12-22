@@ -1,59 +1,42 @@
 #pragma once
 
-#include "taskrepository.h"
-
+#include <QString>
 #include <QWidget>
-
-#include <functional>
-#include <optional>
-#include <vector>
+#include <map>
+#include <string>
 
 class QLabel;
+class QFormLayout;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
-class QTextBrowser;
+class QSpinBox;
+
+class ExerciseStrategy;
 
 class PracticePage final : public QWidget {
 public:
-    using DataChangedCallback = std::function<void()>;
-
-    PracticePage(qint64 userId, DataChangedCallback dataChanged,
-                 QWidget *parent = nullptr);
-    void refreshTasks();
+    explicit PracticePage(QWidget *parent = nullptr);
 
 private:
-    void selectAlgorithm(int row);
-    void setupInputs();
-    void loadSelectedTask();
-    void generateRandomTask();
-    void setCurrentTask(const TaskRecord &task, bool transient);
-    bool readCurrentTask(TaskRecord &task, QString &error) const;
+    void selectStrategy(int row);
+    void generateRandomProblem();
     void checkAnswer();
-    void showSolution();
-    QString taskQuestion(const TaskRecord &task) const;
+    void updateStatement();
+    bool readProblem(std::map<std::string, std::string> &values,
+                     std::map<std::string, std::string> &data,
+                     QString &error) const;
 
-    qint64 m_userId = 0;
-    DataChangedCallback m_dataChanged;
-    TaskRepository m_repository;
-    std::vector<TaskRecord> m_availableTasks;
-    std::optional<TaskRecord> m_currentTask;
-    bool m_transientTask = false;
-    CryptoMath::Algorithm m_selectedAlgorithm = CryptoMath::Algorithm::Euclid;
-
-    QListWidget *m_topics = nullptr;
-    QLabel *m_taskTitle = nullptr;
-    QLabel *m_taskQuestion = nullptr;
-    QLabel *m_labelA = nullptr;
-    QLabel *m_labelB = nullptr;
-    QLabel *m_labelN = nullptr;
-    QLabel *m_feedback = nullptr;
-    QLineEdit *m_inputA = nullptr;
-    QLineEdit *m_inputB = nullptr;
-    QLineEdit *m_inputN = nullptr;
-    QLineEdit *m_workEdit = nullptr;
-    QLineEdit *m_answerEdit = nullptr;
-    QPushButton *m_loadButton = nullptr;
-    QPushButton *m_checkButton = nullptr;
-    QTextBrowser *m_solutionView = nullptr;
+    const ExerciseStrategy *mStrategy = nullptr;
+    QListWidget *mTypes = nullptr;
+    QWidget *mFormHost = nullptr;
+    QFormLayout *mFormLayout = nullptr;
+    QLabel *mTitle = nullptr;
+    QLabel *mStatement = nullptr;
+    QLabel *mFeedback = nullptr;
+    QLineEdit *mAnswer = nullptr;
+    QPushButton *mRandomButton = nullptr;
+    QPushButton *mCheckButton = nullptr;
+    QSpinBox *mDifficulty = nullptr;
+    std::map<std::string, QLineEdit *> mFields;
 };

@@ -1,9 +1,9 @@
 <RCC>
     <qresource prefix="/">
-        <file alias="theory/algebra.html">theory/algebra.html</file>
-        <file alias="theory/mod.html">theory/mod.html</file>
-        <file alias="theory/prime_numbers.html">theory/prime_numbers.html</file>
-        <file alias="theory/euclid.html">theory/euclid.html</file>
-        <file alias="theory/cpp.html">theory/cpp.html</file>
+        <file alias="lectures/algebra.md">lectures/algebra.md</file>
+        <file alias="lectures/modular_arithmetic.md">lectures/modular_arithmetic.md</file>
+        <file alias="lectures/primes_euler.md">lectures/primes_euler.md</file>
+        <file alias="lectures/euclid_inverse.md">lectures/euclid_inverse.md</file>
+        <file alias="lectures/cpp_examples.md">lectures/cpp_examples.md</file>
     </qresource>
 </RCC>

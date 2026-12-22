@@ -1,5 +1,6 @@
 #include "cryptomath.h"
 
+#include <cstdint>
 #include <sstream>
 #include <utility>
 
@@ -8,7 +9,7 @@ using namespace std;
 namespace CryptoMath {
 namespace {
 
-const map<Algorithm, AlgorithmInfo> kAlgorithms = {
+const map<Algorithm, AlgorithmInfo> algorithms = {
     {Algorithm::Euclid,
      {"euclid", "Алгоритм Евклида", "Нахождение наибольшего общего делителя двух чисел."}},
     {Algorithm::ModularInverse,
@@ -59,24 +60,24 @@ string divisionLine(int64_t a, int64_t b, int64_t q, int64_t r)
 
 const map<Algorithm, AlgorithmInfo> &algorithmCatalog()
 {
-    return kAlgorithms;
+    return algorithms;
 }
 
 string algorithmKey(Algorithm algorithm)
 {
-    const auto it = kAlgorithms.find(algorithm);
-    return it == kAlgorithms.end() ? string{} : it->second.key;
+    const auto it = algorithms.find(algorithm);
+    return it == algorithms.end() ? string{} : it->second.key;
 }
 
 string algorithmLabel(Algorithm algorithm)
 {
-    const auto it = kAlgorithms.find(algorithm);
-    return it == kAlgorithms.end() ? string{} : it->second.label;
+    const auto it = algorithms.find(algorithm);
+    return it == algorithms.end() ? string{} : it->second.label;
 }
 
 bool algorithmFromKey(const string &key, Algorithm &algorithm)
 {
-    for (const auto &entry : kAlgorithms) {
+    for (const auto &entry : algorithms) {
         if (entry.second.key == key) {
             algorithm = entry.first;
             return true;
@@ -99,7 +100,7 @@ bool validate(const Input &input, string &error)
 {
     error.clear();
     const auto inRange = [](int64_t value) {
-        return value >= 0 && value <= kMaximumOperand;
+        return value >= 0 && value <= maximumOperand;
     };
 
     switch (input.algorithm) {

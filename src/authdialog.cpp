@@ -1,5 +1,9 @@
 #include "authdialog.h"
 
+#include "connectiondialog.h"
+#include "connectionsettings.h"
+#include "database.h"
+
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -12,16 +16,25 @@ using namespace std;
 AuthDialog::AuthDialog(QWidget *parent)
     : QDialog(parent)
 {
-    setWindowTitle(QStringLiteral("Вход в программу CryptoMath Educator"));
+    setWindowTitle(QStringLiteral("CryptoMath Educator"));
     setWindowFlag(Qt::WindowContextHelpButtonHint, false);
 
     bool hasAccounts = false;
-    if (!m_authService.hasAccounts(hasAccounts, m_setupError)) {
-        m_firstRun = false;
+    if (!mAuthService.hasAccounts(hasAccounts, mSetupError)) {
+        mFirstRun = false;
     } else {
-        m_firstRun = !hasAccounts;
+        mFirstRun = !hasAccounts;
     }
-    m_registrationMode = m_firstRun;
+    QString teacherError;
+    if (!mAuthService.hasTeacher(mTeacherExists, teacherError)) {
+        if (mSetupError.isEmpty()) {
+            mSetupError = teacherError;
+        }
+    }
+    if (mTeacherExists) {
+        ConnectionSettingsStore::clearTeacherSetupToken();
+    }
+    mMode = mFirstRun ? Mode::StudentRegistration : Mode::StudentLogin;
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(24, 20, 24, 20);
@@ -29,157 +42,297 @@ AuthDialog::AuthDialog(QWidget *parent)
 
     auto *title = new QLabel(QStringLiteral("CryptoMath Educator"), this);
     title->setObjectName(QStringLiteral("title"));
+    mHint = new QLabel(this);
+    mHint->setWordWrap(true);
+    mHint->setObjectName(QStringLiteral("hint"));
 
-    m_hint = new QLabel(this);
-    m_hint->setWordWrap(true);
-    m_hint->setObjectName(QStringLiteral("hint"));
+    mUsernameEdit = new QLineEdit(this);
+    mUsernameEdit->setPlaceholderText(QStringLiteral("Логин"));
+    mUsernameEdit->setMinimumHeight(34);
+    mUsernameEdit->setMaxLength(32);
+    mUsernameEdit->setValidator(new QRegularExpressionValidator(
+        QRegularExpression(QStringLiteral("[A-Za-z0-9_.-]{0,32}")), mUsernameEdit));
 
-    m_usernameEdit = new QLineEdit(this);
-    m_usernameEdit->setPlaceholderText(QStringLiteral("Логин"));
-    m_usernameEdit->setMinimumHeight(34);
-    m_usernameEdit->setMaxLength(32);
-    m_usernameEdit->setValidator(new QRegularExpressionValidator(
-        QRegularExpression(QStringLiteral("[A-Za-z0-9_.-]{0,32}")), m_usernameEdit));
+    mPasswordEdit = new QLineEdit(this);
+    mPasswordEdit->setEchoMode(QLineEdit::Password);
+    mPasswordEdit->setPlaceholderText(QStringLiteral("Пароль"));
+    mPasswordEdit->setMinimumHeight(34);
+    mPasswordEdit->setMaxLength(256);
 
-    m_passwordEdit = new QLineEdit(this);
-    m_passwordEdit->setEchoMode(QLineEdit::Password);
-    m_passwordEdit->setPlaceholderText(QStringLiteral("Пароль"));
-    m_passwordEdit->setMinimumHeight(34);
-    m_passwordEdit->setMaxLength(256);
+    mConfirmationEdit = new QLineEdit(this);
+    mConfirmationEdit->setEchoMode(QLineEdit::Password);
+    mConfirmationEdit->setPlaceholderText(QStringLiteral("Повторите пароль"));
+    mConfirmationEdit->setMinimumHeight(34);
+    mConfirmationEdit->setMaxLength(256);
 
-    m_confirmationEdit = new QLineEdit(this);
-    m_confirmationEdit->setEchoMode(QLineEdit::Password);
-    m_confirmationEdit->setPlaceholderText(QStringLiteral("Повторите пароль"));
-    m_confirmationEdit->setMinimumHeight(34);
-    m_confirmationEdit->setMaxLength(256);
+    mSetupCodeEdit = new QLineEdit(this);
+    mSetupCodeEdit->setEchoMode(QLineEdit::Password);
+    mSetupCodeEdit->setPlaceholderText(QStringLiteral("Одноразовый код настройки преподавателя"));
+    mSetupCodeEdit->setMinimumHeight(34);
+    mSetupCodeEdit->setMaxLength(256);
+    mSetupCodeEdit->setText(ConnectionSettingsStore::teacherSetupToken());
 
-    m_errorLabel = new QLabel(this);
-    m_errorLabel->setWordWrap(true);
-    m_errorLabel->setStyleSheet(QStringLiteral("color: #b00020;"));
-    m_errorLabel->setVisible(false);
+    mErrorLabel = new QLabel(this);
+    mErrorLabel->setObjectName(QStringLiteral("errorLabel"));
+    mErrorLabel->setWordWrap(true);
+    mErrorLabel->setVisible(false);
 
-    m_submitButton = new QPushButton(this);
-    m_submitButton->setDefault(true);
-    m_submitButton->setMinimumHeight(36);
-    m_registerButton = new QPushButton(QStringLiteral("Новый пользователь"), this);
-    m_registerButton->setMinimumHeight(30);
+    mSubmitButton = new QPushButton(this);
+    mSubmitButton->setDefault(true);
+    mSubmitButton->setMinimumHeight(36);
+    mStudentModeButton = new QPushButton(this);
+    mTeacherModeButton = new QPushButton(this);
+    mTeacherModeButton->setFlat(true);
+    mTeacherModeButton->setStyleSheet(QStringLiteral(
+        "QPushButton { background: transparent; border: none; color: #4d6b5c; "
+        "font-size: 12px; text-align: right; }"
+        "QPushButton:hover { color: #1d5c40; text-decoration: underline; }"));
+    mConnectionSettingsButton = new QPushButton(
+        QStringLiteral("Настройки подключения к базе"), this);
+    mConnectionSettingsButton->setFlat(true);
+    mConnectionSettingsButton->setStyleSheet(mTeacherModeButton->styleSheet());
 
     layout->addWidget(title);
-    layout->addWidget(m_hint);
-    layout->addWidget(m_usernameEdit);
-    layout->addWidget(m_passwordEdit);
-    layout->addWidget(m_confirmationEdit);
-    layout->addWidget(m_errorLabel);
+    layout->addWidget(mHint);
+    layout->addWidget(mUsernameEdit);
+    layout->addWidget(mPasswordEdit);
+    layout->addWidget(mConfirmationEdit);
+    layout->addWidget(mSetupCodeEdit);
+    layout->addWidget(mErrorLabel);
     layout->addSpacing(4);
-    layout->addWidget(m_submitButton);
-    layout->addWidget(m_registerButton);
+    layout->addWidget(mSubmitButton);
+    layout->addWidget(mStudentModeButton);
+    layout->addWidget(mTeacherModeButton, 0, Qt::AlignRight);
+    layout->addWidget(mConnectionSettingsButton, 0, Qt::AlignRight);
 
     setMinimumWidth(440);
-
-    connect(m_submitButton, &QPushButton::clicked, this, [this] { submit(); });
-    connect(m_registerButton, &QPushButton::clicked, this, [this] { toggleRegistration(); });
-    connect(m_usernameEdit, &QLineEdit::returnPressed, this,
-            [this] { m_passwordEdit->setFocus(); });
-    connect(m_passwordEdit, &QLineEdit::returnPressed, this, [this] {
-        if (m_registrationMode) {
-            m_confirmationEdit->setFocus();
+    connect(mSubmitButton, &QPushButton::clicked, this, [this] { submit(); });
+    connect(mStudentModeButton, &QPushButton::clicked, this, [this] { toggleStudentMode(); });
+    connect(mTeacherModeButton, &QPushButton::clicked, this, [this] { toggleTeacherMode(); });
+    connect(mConnectionSettingsButton, &QPushButton::clicked, this,
+            [this] { openConnectionSettings(); });
+    connect(mUsernameEdit, &QLineEdit::returnPressed, this,
+            [this] { mPasswordEdit->setFocus(); });
+    connect(mPasswordEdit, &QLineEdit::returnPressed, this, [this] {
+        if (mMode == Mode::StudentRegistration || mMode == Mode::TeacherRegistration) {
+            mConfirmationEdit->setFocus();
         } else {
             submit();
         }
     });
-    connect(m_confirmationEdit, &QLineEdit::returnPressed, this, [this] { submit(); });
+    connect(mConfirmationEdit, &QLineEdit::returnPressed, this, [this] {
+        if (mMode == Mode::TeacherRegistration) {
+            mSetupCodeEdit->setFocus();
+        } else {
+            submit();
+        }
+    });
+    connect(mSetupCodeEdit, &QLineEdit::returnPressed, this, [this] { submit(); });
 
     updateMode();
-    if (!m_setupError.isEmpty()) {
-        showError(m_setupError);
-        m_submitButton->setEnabled(false);
-        m_registerButton->setEnabled(false);
+    if (!mSetupError.isEmpty()) {
+        showError(mSetupError);
+        mSubmitButton->setEnabled(false);
+        mStudentModeButton->setEnabled(false);
+        mTeacherModeButton->setEnabled(false);
     }
-    if (m_firstRun) {
-        m_usernameEdit->setFocus();
-    } else {
-        m_passwordEdit->setFocus();
-    }
+    mUsernameEdit->setFocus();
     adjustSize();
 }
 
 User AuthDialog::authenticatedUser() const
 {
-    return m_user;
+    return mUser;
 }
 
-void AuthDialog::toggleRegistration()
+void AuthDialog::toggleStudentMode()
 {
-    if (m_firstRun) {
+    if (mMode == Mode::TeacherLogin || mMode == Mode::TeacherRegistration) {
         return;
     }
-    m_registrationMode = !m_registrationMode;
-    m_errorLabel->clear();
-    m_errorLabel->setVisible(false);
+    mMode = mMode == Mode::StudentRegistration ? Mode::StudentLogin
+                                                  : Mode::StudentRegistration;
+    mErrorLabel->clear();
+    mErrorLabel->setVisible(false);
     updateMode();
-    if (m_registrationMode) {
-        m_usernameEdit->setFocus();
+}
+
+void AuthDialog::toggleTeacherMode()
+{
+    if (mMode == Mode::TeacherLogin || mMode == Mode::TeacherRegistration) {
+        mMode = mFirstRun ? Mode::StudentRegistration : Mode::StudentLogin;
+    } else {
+        mMode = mTeacherExists ? Mode::TeacherLogin : Mode::TeacherRegistration;
     }
+    mErrorLabel->clear();
+    mErrorLabel->setVisible(false);
+    updateMode();
 }
 
 void AuthDialog::updateMode()
 {
-    m_confirmationEdit->setVisible(m_registrationMode);
-    m_submitButton->setText(m_registrationMode
-        ? QStringLiteral("Зарегистрироваться")
-        : QStringLiteral("Войти"));
-    m_registerButton->setVisible(!m_firstRun);
-    m_registerButton->setText(m_registrationMode
-        ? QStringLiteral("Отмена")
-        : QStringLiteral("Новый пользователь"));
-    m_hint->setText(m_registrationMode
-        ? QStringLiteral("Создайте учебный профиль. Логин: латинские буквы, цифры, «_», «.» и «-». "
-                         "Пароль хранится в PostgreSQL только в виде защищённого хеша.")
-        : QStringLiteral("Введите логин и пароль. Учётные записи и прогресс хранятся в PostgreSQL."));
+    const bool teacherMode = mMode == Mode::TeacherLogin || mMode == Mode::TeacherRegistration;
+    const bool registrationMode = mMode == Mode::StudentRegistration ||
+                                 mMode == Mode::TeacherRegistration;
+    const bool teacherRegistration = mMode == Mode::TeacherRegistration;
+    mConfirmationEdit->setVisible(registrationMode);
+    mSetupCodeEdit->setVisible(teacherRegistration);
+    mSubmitButton->setText(registrationMode
+        ? (teacherRegistration ? QStringLiteral("Создать аккаунт преподавателя")
+                               : QStringLiteral("Зарегистрироваться как студент"))
+        : (teacherMode ? QStringLiteral("Войти как преподаватель")
+                       : QStringLiteral("Войти как студент")));
+    mStudentModeButton->setVisible(!teacherMode);
+    mStudentModeButton->setText(mMode == Mode::StudentRegistration
+        ? QStringLiteral("Уже есть аккаунт? Войти")
+        : QStringLiteral("Новый аккаунт студента"));
+    mTeacherModeButton->setText(teacherMode
+        ? (mFirstRun ? QStringLiteral("Назад к регистрации студента")
+                      : QStringLiteral("Назад ко входу студента"))
+        : (mTeacherExists ? QStringLiteral("Войти как преподаватель")
+                           : QStringLiteral("Создать аккаунт преподавателя")));
+
+    if (teacherRegistration) {
+        mHint->setText(QStringLiteral(
+            "Создайте единственный аккаунт преподавателя для учебной группы. "
+            "Нужен одноразовый код администратора; если он задан при подключении к базе, "
+            "поле уже заполнено."));
+    } else if (mMode == Mode::TeacherLogin) {
+        mHint->setText(QStringLiteral("Введите логин и пароль преподавателя."));
+    } else if (mMode == Mode::StudentRegistration) {
+        mHint->setText(QStringLiteral(
+            "Создайте профиль студента. Логин: латинские буквы, цифры, «_», «.» и «-». "
+            "Пароль хранится в защищённом виде."));
+    } else {
+        mHint->setText(QStringLiteral("Введите логин и пароль для входа в профиль студента."));
+    }
+}
+
+void AuthDialog::openConnectionSettings()
+{
+    const ConnectionSettings previous = ConnectionSettingsStore::load();
+    ConnectionDialog dialog(previous, QString(), this);
+    if (dialog.exec() == QDialog::Accepted) {
+        refreshDatabaseState();
+        return;
+    }
+
+    Database &database = Database::instance();
+    if (database.isOpen()) {
+        return;
+    }
+    QString error;
+    if (!database.open(previous, error) || !database.checkSchema(error)) {
+        database.close();
+        showError(QStringLiteral("Не удалось восстановить подключение. %1").arg(error));
+        mSubmitButton->setEnabled(false);
+        mStudentModeButton->setEnabled(false);
+        mTeacherModeButton->setEnabled(false);
+        return;
+    }
+    refreshDatabaseState();
+}
+
+void AuthDialog::refreshDatabaseState()
+{
+    QString error;
+    bool hasAccounts = false;
+    if (!mAuthService.hasAccounts(hasAccounts, error)) {
+        showError(error);
+        mSubmitButton->setEnabled(false);
+        mStudentModeButton->setEnabled(false);
+        mTeacherModeButton->setEnabled(false);
+        return;
+    }
+
+    bool hasTeacher = false;
+    if (!mAuthService.hasTeacher(hasTeacher, error)) {
+        showError(error);
+        mSubmitButton->setEnabled(false);
+        mStudentModeButton->setEnabled(false);
+        mTeacherModeButton->setEnabled(false);
+        return;
+    }
+
+    mFirstRun = !hasAccounts;
+    mTeacherExists = hasTeacher;
+    if (mTeacherExists) {
+        ConnectionSettingsStore::clearTeacherSetupToken();
+    }
+    mSetupCodeEdit->setText(ConnectionSettingsStore::teacherSetupToken());
+    mUsernameEdit->clear();
+    mPasswordEdit->clear();
+    mConfirmationEdit->clear();
+    mMode = mFirstRun ? Mode::StudentRegistration : Mode::StudentLogin;
+    updateMode();
+    mSubmitButton->setEnabled(true);
+    mStudentModeButton->setEnabled(true);
+    mTeacherModeButton->setEnabled(true);
+    mErrorLabel->clear();
+    mErrorLabel->setVisible(false);
 }
 
 void AuthDialog::showError(const QString &text)
 {
-    m_errorLabel->setText(text);
-    m_errorLabel->setVisible(true);
+    mErrorLabel->setText(text);
+    mErrorLabel->setVisible(true);
 }
 
 void AuthDialog::submit()
 {
-    m_errorLabel->clear();
-    m_errorLabel->setVisible(false);
-    const QString username = m_usernameEdit->text().trimmed();
-    const QString password = m_passwordEdit->text();
+    mErrorLabel->clear();
+    mErrorLabel->setVisible(false);
+    const QString username = mUsernameEdit->text().trimmed();
+    const QString password = mPasswordEdit->text();
+    const bool teacherRegistration = mMode == Mode::TeacherRegistration;
+    const bool studentRegistration = mMode == Mode::StudentRegistration;
+    const bool registrationMode = teacherRegistration || studentRegistration;
 
-    if (m_registrationMode) {
-        if (password != m_confirmationEdit->text()) {
-            showError(QStringLiteral("Пароли не совпадают."));
-            return;
-        }
-        User created;
+    if (registrationMode && password != mConfirmationEdit->text()) {
+        showError(QStringLiteral("Пароли не совпадают."));
+        return;
+    }
+
+    if (studentRegistration) {
         QString error;
-        if (!m_authService.registerAccount(username, password, created, error)) {
+        if (!mAuthService.registerStudent(username, password, mUser, error)) {
             showError(error);
             return;
         }
-        m_user = created;
+    } else if (teacherRegistration) {
+        QString error;
+        if (!mAuthService.registerTeacher(username, password, mSetupCodeEdit->text(),
+                                           mUser, error)) {
+            showError(error);
+            return;
+        }
     } else {
         QString error;
-        const optional<User> user = m_authService.authenticate(username, password, error);
+        const optional<User> user = mAuthService.authenticate(username, password, error);
         if (!error.isEmpty()) {
             showError(error);
             return;
         }
         if (!user.has_value()) {
             showError(QStringLiteral("Неверный логин или пароль."));
-            m_passwordEdit->clear();
-            m_passwordEdit->setFocus();
+            mPasswordEdit->clear();
+            mPasswordEdit->setFocus();
             return;
         }
-        m_user = *user;
+        const bool requestedTeacher = mMode == Mode::TeacherLogin;
+        if ((user->role == UserRole::Teacher) != requestedTeacher) {
+            showError(requestedTeacher
+                ? QStringLiteral("Эта учётная запись не является аккаунтом преподавателя.")
+                : QStringLiteral("Для этого аккаунта выберите вход как преподаватель."));
+            mPasswordEdit->clear();
+            mPasswordEdit->setFocus();
+            return;
+        }
+        mUser = *user;
     }
 
-    m_passwordEdit->clear();
-    m_confirmationEdit->clear();
+    mPasswordEdit->clear();
+    mConfirmationEdit->clear();
+    mSetupCodeEdit->clear();
     accept();
 }

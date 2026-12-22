@@ -11,5 +11,5 @@ public:
     explicit DashboardPage(NavigateCallback navigate, QWidget *parent = nullptr);
 
 private:
-    NavigateCallback m_navigate;
+    NavigateCallback mNavigate;
 };

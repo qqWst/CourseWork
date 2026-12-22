@@ -15,22 +15,36 @@ public:
     User authenticatedUser() const;
 
 private:
+    enum class Mode {
+        StudentLogin,
+        StudentRegistration,
+        TeacherLogin,
+        TeacherRegistration
+    };
+
     void submit();
-    void toggleRegistration();
+    void toggleStudentMode();
+    void toggleTeacherMode();
     void updateMode();
+    void openConnectionSettings();
+    void refreshDatabaseState();
     void showError(const QString &text);
 
-    AuthService m_authService;
-    User m_user;
-    bool m_firstRun = false;
-    bool m_registrationMode = false;
-    QString m_setupError;
+    AuthService mAuthService;
+    User mUser;
+    Mode mMode = Mode::StudentLogin;
+    bool mFirstRun = false;
+    bool mTeacherExists = false;
+    QString mSetupError;
 
-    QLabel *m_hint = nullptr;
-    QLabel *m_errorLabel = nullptr;
-    QLineEdit *m_usernameEdit = nullptr;
-    QLineEdit *m_passwordEdit = nullptr;
-    QLineEdit *m_confirmationEdit = nullptr;
-    QPushButton *m_submitButton = nullptr;
-    QPushButton *m_registerButton = nullptr;
+    QLabel *mHint = nullptr;
+    QLabel *mErrorLabel = nullptr;
+    QLineEdit *mUsernameEdit = nullptr;
+    QLineEdit *mPasswordEdit = nullptr;
+    QLineEdit *mConfirmationEdit = nullptr;
+    QLineEdit *mSetupCodeEdit = nullptr;
+    QPushButton *mSubmitButton = nullptr;
+    QPushButton *mStudentModeButton = nullptr;
+    QPushButton *mTeacherModeButton = nullptr;
+    QPushButton *mConnectionSettingsButton = nullptr;
 };

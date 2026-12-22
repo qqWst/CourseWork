@@ -1,4 +1,6 @@
 #include "authdialog.h"
+#include "connectiondialog.h"
+#include "connectionsettings.h"
 #include "database.h"
 #include "mainwindow.h"
 #include "theme.h"
@@ -6,12 +8,11 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDialog>
-#include <QMessageBox>
 
 using namespace std;
 
 namespace {
-constexpr int kLogoutRequestedExitCode = 74;
+constexpr int logoutRequestedExitCode = 74;
 }
 
 int main(int argc, char *argv[])
@@ -22,15 +23,21 @@ int main(int argc, char *argv[])
     QApplication::setApplicationDisplayName(QStringLiteral("CryptoMath Educator"));
     Theme::apply(application);
 
+    ConnectionSettingsStore::prepareLibpq();
+    ConnectionSettings settings = ConnectionSettingsStore::load();
     QString error;
     Database &database = Database::instance();
-    if (!database.open(error)) {
-        QMessageBox::critical(nullptr, QStringLiteral("Подключение к PostgreSQL"), error);
-        return 1;
-    }
-    if (!database.checkSchema(error)) {
-        QMessageBox::critical(nullptr, QStringLiteral("Настройка базы данных"), error);
-        return 1;
+    if (!ConnectionSettingsStore::hasConnectionProfile()) {
+        ConnectionDialog connectionDialog(settings, QString());
+        if (connectionDialog.exec() != QDialog::Accepted) {
+            return 0;
+        }
+    } else if (!database.open(settings, error) || !database.checkSchema(error)) {
+        database.close();
+        ConnectionDialog connectionDialog(settings, error);
+        if (connectionDialog.exec() != QDialog::Accepted) {
+            return 0;
+        }
     }
 
     while (true) {
@@ -41,12 +48,12 @@ int main(int argc, char *argv[])
 
         MainWindow window(login.authenticatedUser());
         QObject::connect(&window, &MainWindow::logoutRequested, &application, [&application] {
-            application.exit(kLogoutRequestedExitCode);
+            application.exit(logoutRequestedExitCode);
         });
         window.show();
 
         const int result = application.exec();
-        if (result != kLogoutRequestedExitCode) {
+        if (result != logoutRequestedExitCode) {
             return result;
         }
     }

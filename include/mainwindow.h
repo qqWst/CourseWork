@@ -1,14 +1,15 @@
 #pragma once
 
-#include "task.h"
+#include "user.h"
 
 #include <QMainWindow>
 
+class AssessmentPage;
 class DashboardPage;
 class QListWidget;
 class PracticePage;
 class QStackedWidget;
-class TasksPage;
+class TheoryPage;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -21,12 +22,12 @@ signals:
 private:
     void buildInterface();
     void navigateTo(int pageIndex);
-    void refreshDependentPages();
 
-    User m_user;
-    QListWidget *m_navigation = nullptr;
-    QStackedWidget *m_pages = nullptr;
-    DashboardPage *m_dashboardPage = nullptr;
-    TasksPage *m_tasksPage = nullptr;
-    PracticePage *m_practicePage = nullptr;
+    User mUser;
+    QListWidget *mNavigation = nullptr;
+    QStackedWidget *mPages = nullptr;
+    DashboardPage *mDashboardPage = nullptr;
+    TheoryPage *mTheoryPage = nullptr;
+    PracticePage *mPracticePage = nullptr;
+    AssessmentPage *mAssessmentPage = nullptr;
 };
