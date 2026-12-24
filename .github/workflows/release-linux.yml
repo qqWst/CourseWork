@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p package/cryptomath-educator-${{ github.ref_name }}
           cp build/CryptoMathEducator package/cryptomath-educator-${{ github.ref_name }}/
-          cp docker-compose.yml run.sh schema.sql README.md \
+          cp docker-compose.yml run.sh database/schema.sql README.md \
              package/cryptomath-educator-${{ github.ref_name }}/
           chmod +x package/cryptomath-educator-${{ github.ref_name }}/run.sh
           cd package
