@@ -1,0 +1,46 @@
+name: Release Linux
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04       
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Зависимости сборки
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build \
+            qt6-base-dev libqt6sql6-psql libpq-dev python3-pip
+          pip3 install aqtinstall --break-system-packages
+          aqt install-qt linux desktop 6.8.3 -O $HOME/Qt
+
+      - name: Сборка
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH=$HOME/Qt/6.8.3/gcc_64
+          cmake --build build
+
+      - name: Автотесты
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Архив поставки
+        run: |
+          mkdir -p package/cryptomath-educator-${{ github.ref_name }}
+          cp build/cryptomath-educator package/cryptomath-educator-${{ github.ref_name }}/
+          cp docker-compose.yml run.sh schema.sql README.md \
+             package/cryptomath-educator-${{ github.ref_name }}/
+          cd package
+          tar -czvf cryptomath-educator-${{ github.ref_name }}-linux-x86_64.tar.gz \
+             cryptomath-educator-${{ github.ref_name }}
+
+      - name: Публикация релиза
+        uses: softprops/action-gh-release@v2
+        with:
+          files: package/cryptomath-educator-*-linux-x86_64.tar.gz
+          body: |
+            Требования: Linux x86_64, Docker (для PostgreSQL).
+            Запуск: ./run.sh up, затем бинарник приложения.
