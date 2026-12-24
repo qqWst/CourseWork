@@ -125,7 +125,9 @@ bool removePasswordFile(QString &error) {
     return true;
 }
 
-bool hasNewline(const QString &text) return text.contains('\n') || text.contains('\r');
+bool hasNewline(const QString &text){
+    return text.contains('\n') || text.contains('\r');
+}
 
 ConnectionSettings ConnectionSettingsStore::load() {
 
@@ -136,7 +138,7 @@ ConnectionSettings ConnectionSettingsStore::load() {
 
     settings.databaseName = environmentOrSetting( store, "PGDATABASE"
                 , QString("database/name"), QString("cryptomath_educator"));
-                
+
     settings.userName = environmentOrSetting(store, "PGUSER", QString("database/user"),
                                               QString("cryptomath_app"));
 
