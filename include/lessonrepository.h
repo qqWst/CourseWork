@@ -4,15 +4,16 @@
 #include <QtGlobal>
 #include <vector>
 
+using namespace std;
+
 struct LessonRecord {
     QString title;
     QString markdown;
 };
 
-class LessonRepository final {
+class LessonRepository {
 public:
     bool ensureBuiltInLessons(QString &error) const;
-    std::vector<LessonRecord> list(QString &error) const;
-    bool addImported(const QString &title, const QString &markdown, qint64 teacherId,
-                     QString &error) const;
+    vector<LessonRecord> list(QString &error) const;
+    QString addImported(const QString &title, const QString &markdown, qint64 teacherId) const;
 };

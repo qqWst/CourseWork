@@ -8,35 +8,45 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDialog>
+#include <QObject>
+#include <string>
 
 using namespace std;
 
-namespace {
+// код выхода для того, чтобы выйти из профиля и показать окно входа снова
 constexpr int logoutRequestedExitCode = 74;
-}
 
-int main(int argc, char *argv[])
-{
+int main(int argc, char *argv[]) {
     QApplication application(argc, argv);
-    QCoreApplication::setApplicationName(QStringLiteral("CryptoMathEducator"));
-    QCoreApplication::setOrganizationName(QStringLiteral("CryptoMath"));
-    QApplication::setApplicationDisplayName(QStringLiteral("CryptoMath Educator"));
+    QCoreApplication::setApplicationName(QString("CryptoMathEducator"));
+    QCoreApplication::setOrganizationName(QString("CryptoMath"));
+    QApplication::setApplicationDisplayName(QString("CryptoMath Educator"));
     Theme::apply(application);
 
     ConnectionSettingsStore::prepareLibpq();
     ConnectionSettings settings = ConnectionSettingsStore::load();
     QString error;
     Database &database = Database::instance();
+
     if (!ConnectionSettingsStore::hasConnectionProfile()) {
         ConnectionDialog connectionDialog(settings, QString());
         if (connectionDialog.exec() != QDialog::Accepted) {
             return 0;
         }
-    } else if (!database.open(settings, error) || !database.checkSchema(error)) {
+    } else if (!database.open(settings, error)) {
         database.close();
         ConnectionDialog connectionDialog(settings, error);
         if (connectionDialog.exec() != QDialog::Accepted) {
             return 0;
+        }
+    } else {
+        error = database.checkSchema();
+        if (!error.isEmpty()) {
+            database.close();
+            ConnectionDialog connectionDialog(settings, error);
+            if (connectionDialog.exec() != QDialog::Accepted) {
+                return 0;
+            }
         }
     }
 
@@ -47,14 +57,12 @@ int main(int argc, char *argv[])
         }
 
         MainWindow window(login.authenticatedUser());
-        QObject::connect(&window, &MainWindow::logoutRequested, &application, [&application] {
-            application.exit(logoutRequestedExitCode);
-        });
+        QObject::connect(&window, &MainWindow::logoutRequested, &application,
+                         [&application] { application.exit(logoutRequestedExitCode); });
         window.show();
 
         const int result = application.exec();
         if (result != logoutRequestedExitCode) {
-            return result;
-        }
+            return result; }
     }
 }

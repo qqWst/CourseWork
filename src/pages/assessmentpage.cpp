@@ -28,21 +28,20 @@
 
 using namespace std;
 
-namespace {
-class TestRunDialog final : public QDialog {
+class TestRunDialog : public QDialog {
 public:
     explicit TestRunDialog(const TestSession &session, QWidget *parent = nullptr)
         : QDialog(parent)
     {
-        setWindowTitle(QStringLiteral("%1 — вариант %2")
+        setWindowTitle(QString("%1 — вариант %2")
                            .arg(session.title).arg(session.variantNumber));
         setMinimumSize(780, 560);
         auto *root = new QVBoxLayout(this);
         auto *notice = new QLabel(
-            QStringLiteral("Вариант %1. Ответьте на все задания. После сдачи будут показаны ваши ответы и результат проверки.")
+            QString("Вариант %1. Ответьте на все задания. После сдачи будут показаны ваши ответы и результат проверки.")
                 .arg(session.variantNumber), this);
         notice->setWordWrap(true);
-        notice->setObjectName(QStringLiteral("hint"));
+        notice->setObjectName(QString("hint"));
         root->addWidget(notice);
 
         auto *scroll = new QScrollArea(this);
@@ -53,14 +52,14 @@ public:
         for (const ExerciseSpec &question : session.questions) {
             const ExerciseStrategy *strategy = ExerciseRegistry::instance().find(question.type);
             auto *label = new QLabel(
-                QStringLiteral("%1. %2")
+                QString("%1. %2")
                     .arg(number++)
                     .arg(strategy ? QString::fromUtf8(strategy->statement(question.data).c_str())
-                                  : QStringLiteral("Тип задания недоступен")), content);
+                                  : QString("Тип задания недоступен")), content);
             label->setWordWrap(true);
-            label->setObjectName(QStringLiteral("title"));
+            label->setObjectName(QString("title"));
             auto *answer = new QLineEdit(content);
-            answer->setPlaceholderText(QStringLiteral("Ответ"));
+            answer->setPlaceholderText(QString("Ответ"));
             answer->setMaxLength(100);
             mAnswers.push_back(answer);
             layout->addWidget(label);
@@ -71,7 +70,7 @@ public:
         scroll->setWidget(content);
         root->addWidget(scroll, 1);
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-        buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("Сдать тест"));
+        buttons->button(QDialogButtonBox::Ok)->setText(QString("Сдать тест"));
         connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
         connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
         root->addWidget(buttons);
@@ -91,27 +90,39 @@ private:
     vector<QLineEdit *> mAnswers;
 };
 
-QTableWidget *makeResultsTable(QWidget *parent, bool teacher)
+void setupTable(QTableWidget *table, const QStringList &headers, bool stretchSecondColumn = false)
 {
-    auto *table = new QTableWidget(parent);
-    table->setColumnCount(6);
-    table->setHorizontalHeaderLabels(teacher
-        ? QStringList{QStringLiteral("№"), QStringLiteral("Тест"), QStringLiteral("Студент"),
-                      QStringLiteral("Баллы"), QStringLiteral("Вариант"), QStringLiteral("Дата сдачи")}
-        : QStringList{QStringLiteral("№"), QStringLiteral("Тест"), QStringLiteral("Баллы"),
-                      QStringLiteral("Вариант"), QStringLiteral("Попытка"), QStringLiteral("Дата сдачи")});
+    table->setColumnCount(headers.size());
+    table->setHorizontalHeaderLabels(headers);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setAlternatingRowColors(true);
     table->verticalHeader()->setVisible(false);
-    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-    table->horizontalHeader()->setSectionResizeMode(2,
-        teacher ? QHeaderView::Stretch : QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(5, QHeaderView::ResizeToContents);
+    for (int column = 0; column < headers.size(); ++column) {
+        bool stretch = false;
+        if (column == 1) {
+            stretch = true;
+        } else if (stretchSecondColumn && column == 2) {
+            stretch = true;
+        }
+        if (stretch) {
+            table->horizontalHeader()->setSectionResizeMode(column, QHeaderView::Stretch);
+        } else {
+            table->horizontalHeader()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
+        }
+    }
+}
+
+QTableWidget *makeResultsTable(QWidget *parent, bool teacher)
+{
+    auto *table = new QTableWidget(parent);
+    setupTable(table, teacher
+        ? QStringList{QString("№"), QString("Тест"), QString("Студент"),
+                      QString("Баллы"), QString("Вариант"), QString("Дата сдачи")}
+        : QStringList{QString("№"), QString("Тест"), QString("Баллы"),
+                      QString("Вариант"), QString("Попытка"), QString("Дата сдачи")},
+        teacher);
     return table;
 }
 
@@ -119,50 +130,51 @@ void showDetailedResult(QWidget *parent, const StudentAssessmentResult &result,
                         bool showStudentName)
 {
     QDialog dialog(parent);
-    dialog.setWindowTitle(QStringLiteral("Подробный результат"));
+    dialog.setWindowTitle(QString("Подробный результат"));
     dialog.resize(920, 600);
     auto *layout = new QVBoxLayout(&dialog);
     auto *summary = new QLabel(&dialog);
     QString summaryText;
     if (showStudentName) {
-        summaryText = QStringLiteral("Студент: %1\n").arg(result.studentName);
+        summaryText = QString("Студент: %1\n").arg(result.studentName);
     }
-    summaryText += QStringLiteral(
+    summaryText += QString(
         "Тест: %1\nБаллы: %2 из %3 · вариант %4 · попытка %5\nДата: %6")
         .arg(result.testTitle)
         .arg(result.score)
         .arg(result.questionCount)
         .arg(result.variantNumber)
         .arg(result.attemptNumber)
-        .arg(result.submittedAt.toLocalTime().toString(QStringLiteral("dd.MM.yyyy HH:mm")));
+        .arg(result.submittedAt.toLocalTime().toString(QString("dd.MM.yyyy HH:mm")));
     summary->setText(summaryText);
     summary->setWordWrap(true);
     layout->addWidget(summary);
 
     auto *table = new QTableWidget(&dialog);
-    table->setColumnCount(4);
-    table->setHorizontalHeaderLabels({QStringLiteral("№"), QStringLiteral("Задание"),
-        showStudentName ? QStringLiteral("Ответ студента") : QStringLiteral("Ваш ответ"),
-        QStringLiteral("Проверка")});
-    table->setRowCount(static_cast<int>(result.questions.size()));
-    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    setupTable(table, {QString("№"), QString("Задание"),
+        showStudentName ? QString("Ответ студента") : QString("Ваш ответ"),
+        QString("Проверка")});
     table->setSelectionMode(QAbstractItemView::NoSelection);
     table->setWordWrap(true);
-    table->verticalHeader()->setVisible(false);
-    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-    table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+    table->setRowCount(static_cast<int>(result.questions.size()));
     for (int row = 0; row < static_cast<int>(result.questions.size()); ++row) {
-        const AssessmentQuestionResult &question = result.questions.at(static_cast<std::size_t>(row));
+        const AssessmentQuestionResult &question =
+            result.questions.at(static_cast<size_t>(row));
         table->setItem(row, 0, new QTableWidgetItem(QString::number(question.number)));
         table->setItem(row, 1, new QTableWidgetItem(question.statement));
         table->setItem(row, 2, new QTableWidgetItem(
-            question.submittedAnswer.isEmpty() ? QStringLiteral("—") : question.submittedAnswer));
-        auto *status = new QTableWidgetItem(question.correct
-            ? QStringLiteral("Верно") : QStringLiteral("Неверно"));
-        status->setForeground(QBrush(QColor(question.correct ? QStringLiteral("#1b5e20")
-                                                              : QStringLiteral("#b00020"))));
+            question.submittedAnswer.isEmpty() ? QString("—") : question.submittedAnswer));
+        QString statusText;
+        QString statusColor;
+        if (question.correct) {
+            statusText = QString("Верно");
+            statusColor = QString("#1b5e20");
+        } else {
+            statusText = QString("Неверно");
+            statusColor = QString("#b00020");
+        }
+        auto *status = new QTableWidgetItem(statusText);
+        status->setForeground(QBrush(QColor(statusColor)));
         status->setTextAlignment(Qt::AlignCenter);
         table->setItem(row, 3, status);
     }
@@ -170,16 +182,15 @@ void showDetailedResult(QWidget *parent, const StudentAssessmentResult &result,
     layout->addWidget(table, 1);
 
     auto *note = new QLabel(
-        QStringLiteral("Показаны ответы студента и их проверка. Правильные ответы не раскрываются."),
+        QString("Показаны ответы студента и их проверка. Правильные ответы не раскрываются."),
         &dialog);
-    note->setObjectName(QStringLiteral("hint"));
+    note->setObjectName(QString("hint"));
     layout->addWidget(note);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     layout->addWidget(buttons);
     dialog.exec();
-}
 }
 
 AssessmentPage::AssessmentPage(User user, QWidget *parent)
@@ -189,45 +200,33 @@ AssessmentPage::AssessmentPage(User user, QWidget *parent)
     root->setContentsMargins(16, 16, 16, 16);
     root->setSpacing(10);
     auto *heading = new QLabel(mUser.role == UserRole::Teacher
-                                   ? QStringLiteral("Тесты и результаты студентов")
-                                   : QStringLiteral("Тестирование"), this);
-    heading->setObjectName(QStringLiteral("title"));
+                                   ? QString("Тесты и результаты студентов")
+                                   : QString("Тестирование"), this);
+    heading->setObjectName(QString("title"));
     root->addWidget(heading);
 
     mTable = new QTableWidget(this);
-    mTable->setColumnCount(5);
-    mTable->setHorizontalHeaderLabels({QStringLiteral("№ п/п"), QStringLiteral("Название"),
-        QStringLiteral("Дата создания"), QStringLiteral("Вариантов"), QStringLiteral("Состояние")});
-    mTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    mTable->setSelectionMode(QAbstractItemView::SingleSelection);
-    mTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    mTable->setAlternatingRowColors(true);
-    mTable->verticalHeader()->setVisible(false);
-    mTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    mTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-    mTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-    mTable->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
-    mTable->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
+    setupTable(mTable, {QString("№ п/п"), QString("Название"),
+        QString("Дата создания"), QString("Вариантов"), QString("Состояние")});
     root->addWidget(mTable, 1);
 
     mFeedback = new QLabel(this);
-    mFeedback->setObjectName(QStringLiteral("hint"));
+    mFeedback->setObjectName(QString("hint"));
     mFeedback->setWordWrap(true);
     root->addWidget(mFeedback);
 
     auto *actions = new QHBoxLayout;
-    mStartButton = new QPushButton(QStringLiteral("Начать / пройти тест"), this);
-    mStartButton->setObjectName(QStringLiteral("primaryButton"));
-    auto *createButton = new QPushButton(QStringLiteral("＋ Создать тест"), this);
-    createButton->setObjectName(QStringLiteral("primaryButton"));
+    mStartButton = new QPushButton(QString("Начать / пройти тест"), this);
+    mStartButton->setObjectName(QString("primaryButton"));
+    auto *createButton = new QPushButton(QString("＋ Создать тест"), this);
+    createButton->setObjectName(QString("primaryButton"));
     mResultsButton = new QPushButton(this);
-    mResultsButton->setObjectName(QStringLiteral("secondaryButton"));
+    mResultsButton->setObjectName(QString("secondaryButton"));
     const bool teacher = mUser.role == UserRole::Teacher;
-    mResultsButton->setText(teacher ? QStringLiteral("Результаты студентов")
-                                     : QStringLiteral("Мои результаты"));
+    mResultsButton->setText(teacher ? QString("Результаты студентов")
+                                     : QString("Мои результаты"));
     mStartButton->setVisible(!teacher);
     createButton->setVisible(teacher);
-    mResultsButton->setVisible(true);
     actions->addWidget(mStartButton);
     actions->addWidget(createButton);
     actions->addWidget(mResultsButton);
@@ -251,8 +250,8 @@ void AssessmentPage::refresh()
 {
     QString error;
     if (!mRepository.ensureBuiltInTests(error)) {
-        mFeedback->setObjectName(QStringLiteral("errorLabel"));
-        mFeedback->setText(QStringLiteral("Не удалось подготовить тесты: %1").arg(error));
+        mFeedback->setObjectName(QString("errorLabel"));
+        mFeedback->setText(QString("Не удалось подготовить тесты: %1").arg(error));
         mTable->setRowCount(0);
         return;
     }
@@ -260,31 +259,36 @@ void AssessmentPage::refresh()
         ? mRepository.listForTeacher(mUser.id, error)
         : mRepository.listForStudent(mUser.id, error);
     if (!error.isEmpty()) {
-        mFeedback->setObjectName(QStringLiteral("errorLabel"));
-        mFeedback->setText(QStringLiteral("Не удалось загрузить тесты: %1").arg(error));
+        mFeedback->setObjectName(QString("errorLabel"));
+        mFeedback->setText(QString("Не удалось загрузить тесты: %1").arg(error));
         mTable->setRowCount(0);
         return;
     }
-    mFeedback->setObjectName(QStringLiteral("hint"));
+    mFeedback->setObjectName(QString("hint"));
     mFeedback->setText(mUser.role == UserRole::Teacher
-        ? QStringLiteral("Новые тесты доступны всей учебной группе. Назначения равномерно распределяются между вариантами.")
-        : QStringLiteral("Самостоятельные тесты можно проходить повторно. Назначенный преподавателем тест сдаётся один раз."));
+        ? QString("Новые тесты доступны всей учебной группе. Назначения равномерно распределяются между вариантами.")
+        : QString("Самостоятельные тесты можно проходить повторно. Назначенный преподавателем тест сдаётся один раз."));
     mTable->setRowCount(static_cast<int>(mTests.size()));
     for (int row = 0; row < static_cast<int>(mTests.size()); ++row) {
-        const AssessmentSummary &test = mTests.at(static_cast<std::size_t>(row));
+        const AssessmentSummary &test = mTests.at(static_cast<size_t>(row));
         auto *numberItem = new QTableWidgetItem(QString::number(row + 1));
         numberItem->setData(Qt::UserRole, test.id);
         numberItem->setTextAlignment(Qt::AlignCenter);
         mTable->setItem(row, 0, numberItem);
         mTable->setItem(row, 1, new QTableWidgetItem(test.title));
         mTable->setItem(row, 2, new QTableWidgetItem(
-            test.createdAt.toLocalTime().toString(QStringLiteral("dd.MM.yyyy HH:mm"))));
+            test.createdAt.toLocalTime().toString(QString("dd.MM.yyyy HH:mm"))));
         mTable->setItem(row, 3, new QTableWidgetItem(QString::number(test.variantCount)));
-        const QString state = mUser.role == UserRole::Teacher
-            ? QStringLiteral("Сдано работ: %1").arg(test.attempts)
-            : (test.builtIn
-                ? QStringLiteral("Попыток: %1").arg(test.attempts)
-                : (test.attempts > 0 ? QStringLiteral("Сдано") : QStringLiteral("Ожидает сдачи")));
+        QString state;
+        if (mUser.role == UserRole::Teacher) {
+            state = QString("Сдано работ: %1").arg(test.attempts);
+        } else if (test.builtIn) {
+            state = QString("Попыток: %1").arg(test.attempts);
+        } else if (test.attempts > 0) {
+            state = QString("Сдано");
+        } else {
+            state = QString("Ожидает сдачи");
+        }
         mTable->setItem(row, 4, new QTableWidgetItem(state));
     }
     mStartButton->setEnabled(false);
@@ -310,12 +314,12 @@ void AssessmentPage::createTest()
     }
     QString error;
     if (!mRepository.createPublished(mUser.id, dialog.definition(), error)) {
-        QMessageBox::warning(this, QStringLiteral("Не удалось создать тест"), error);
+        QMessageBox::warning(this, QString("Не удалось создать тест"), error);
         return;
     }
     refresh();
-    QMessageBox::information(this, QStringLiteral("Тест опубликован"),
-        QStringLiteral("Тест доступен студентам. Новые назначения будут равномерно распределяться между вариантами."));
+    QMessageBox::information(this, QString("Тест опубликован"),
+        QString("Тест доступен студентам. Новые назначения будут равномерно распределяться между вариантами."));
 }
 
 void AssessmentPage::showResults()
@@ -326,47 +330,48 @@ void AssessmentPage::showResults()
         ? mRepository.resultsForTeacher(mUser.id, error)
         : mRepository.resultsForStudent(mUser.id, error);
     if (!error.isEmpty()) {
-        QMessageBox::warning(this, teacher ? QStringLiteral("Результаты студентов")
-                                           : QStringLiteral("Мои результаты"), error);
+        QMessageBox::warning(this, teacher ? QString("Результаты студентов")
+                                           : QString("Мои результаты"), error);
         return;
     }
 
     QDialog dialog(this);
-    dialog.setWindowTitle(teacher ? QStringLiteral("Результаты студентов")
-                                  : QStringLiteral("Мои результаты"));
+    dialog.setWindowTitle(teacher ? QString("Результаты студентов")
+                                  : QString("Мои результаты"));
     dialog.resize(1000, 580);
     auto *layout = new QVBoxLayout(&dialog);
     auto *emptyHint = new QLabel(teacher
-        ? QStringLiteral("Пока никто не сдал созданные вами тесты.")
-        : QStringLiteral("Сданные тесты и подробные результаты появятся здесь."), &dialog);
-    emptyHint->setObjectName(QStringLiteral("hint"));
+        ? QString("Пока никто не сдал созданные вами тесты.")
+        : QString("Сданные тесты и подробные результаты появятся здесь."), &dialog);
+    emptyHint->setObjectName(QString("hint"));
     emptyHint->setVisible(results.empty());
     layout->addWidget(emptyHint);
 
     auto *table = makeResultsTable(&dialog, teacher);
     table->setRowCount(static_cast<int>(results.size()));
     for (int row = 0; row < static_cast<int>(results.size()); ++row) {
-        const StudentAssessmentResult &result = results.at(static_cast<std::size_t>(row));
+        const StudentAssessmentResult &result =
+            results.at(static_cast<size_t>(row));
         table->setItem(row, 0, new QTableWidgetItem(QString::number(row + 1)));
         table->setItem(row, 1, new QTableWidgetItem(result.testTitle));
         if (teacher) {
             table->setItem(row, 2, new QTableWidgetItem(result.studentName));
             table->setItem(row, 3, new QTableWidgetItem(
-                QStringLiteral("%1 / %2").arg(result.score).arg(result.questionCount)));
+                QString("%1 / %2").arg(result.score).arg(result.questionCount)));
             table->setItem(row, 4, new QTableWidgetItem(QString::number(result.variantNumber)));
         } else {
             table->setItem(row, 2, new QTableWidgetItem(
-                QStringLiteral("%1 / %2").arg(result.score).arg(result.questionCount)));
+                QString("%1 / %2").arg(result.score).arg(result.questionCount)));
             table->setItem(row, 3, new QTableWidgetItem(QString::number(result.variantNumber)));
             table->setItem(row, 4, new QTableWidgetItem(QString::number(result.attemptNumber)));
         }
         table->setItem(row, 5, new QTableWidgetItem(
-            result.submittedAt.toLocalTime().toString(QStringLiteral("dd.MM.yyyy HH:mm"))));
+            result.submittedAt.toLocalTime().toString(QString("dd.MM.yyyy HH:mm"))));
     }
     layout->addWidget(table, 1);
 
     auto *actionRow = new QHBoxLayout;
-    auto *detailsButton = new QPushButton(QStringLiteral("Подробный результат"), &dialog);
+    auto *detailsButton = new QPushButton(QString("Подробный результат"), &dialog);
     detailsButton->setEnabled(false);
     connect(table, &QTableWidget::itemSelectionChanged, &dialog, [table, detailsButton] {
         detailsButton->setEnabled(table->currentRow() >= 0);
@@ -374,7 +379,7 @@ void AssessmentPage::showResults()
     const auto showRowDetails = [&dialog, table, &results, teacher] {
         const int row = table->currentRow();
         if (row >= 0 && row < static_cast<int>(results.size())) {
-            showDetailedResult(&dialog, results.at(static_cast<std::size_t>(row)), teacher);
+            showDetailedResult(&dialog, results.at(static_cast<size_t>(row)), teacher);
         }
     };
     connect(detailsButton, &QPushButton::clicked, &dialog, showRowDetails);
@@ -397,14 +402,14 @@ void AssessmentPage::startSelectedTest()
     }
     const qint64 testId = selectedTestId();
     if (testId <= 0) {
-        QMessageBox::information(this, QStringLiteral("Тестирование"),
-                                 QStringLiteral("Сначала выберите тест."));
+        QMessageBox::information(this, QString("Тестирование"),
+                                 QString("Сначала выберите тест."));
         return;
     }
     TestSession session;
     QString error;
     if (!mRepository.start(mUser.id, testId, session, error)) {
-        QMessageBox::warning(this, QStringLiteral("Тестирование"), error);
+        QMessageBox::warning(this, QString("Тестирование"), error);
         refresh();
         return;
     }
@@ -414,7 +419,7 @@ void AssessmentPage::startSelectedTest()
     }
     AssessmentResult result;
     if (!mRepository.submit(mUser.id, session, dialog.answers(), result, error)) {
-        QMessageBox::warning(this, QStringLiteral("Не удалось сдать тест"), error);
+        QMessageBox::warning(this, QString("Не удалось сдать тест"), error);
         return;
     }
     StudentAssessmentResult detailedResult;

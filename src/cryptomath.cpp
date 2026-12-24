@@ -1,14 +1,10 @@
 #include "cryptomath.h"
 
-#include <cstdint>
-#include <sstream>
 #include <utility>
 
 using namespace std;
 
 namespace CryptoMath {
-namespace {
-
 const map<Algorithm, AlgorithmInfo> algorithms = {
     {Algorithm::Euclid,
      {"euclid", "Алгоритм Евклида", "Нахождение наибольшего общего делителя двух чисел."}},
@@ -20,63 +16,61 @@ const map<Algorithm, AlgorithmInfo> algorithms = {
      {"euler_phi", "Функция Эйлера", "Подсчёт чисел, взаимно простых с N."}}
 };
 
-int64_t addModulo(int64_t a, int64_t b, int64_t modulus)
-{
-
-    return (a >= modulus - b) ? a - (modulus - b) : a + b;
+int64_t addModulo(int64_t a, int64_t b, int64_t modulus) {
+    if (a >= modulus-b) {
+        return a -(modulus - b);
+    }
+    return a+b;
 }
+
 
 int64_t multiplyModulo(int64_t a, int64_t b, int64_t modulus)
 {
-
     int64_t result = 0;
     a %= modulus;
     while (b > 0) {
-        if ((b & 1) != 0) {
+        if (b % 2 == 1) {
             result = addModulo(result, a, modulus);
         }
-        b >>= 1;
-        if (b > 0) {
+        b /= 2;
+        if (b >0) {
             a = addModulo(a, a, modulus);
         }
+    } return result; }
+
+int64_t normalizeModulo(int64_t value, int64_t modulus) {
+    int64_t remainder = value % modulus;
+    if (remainder < 0) {
+        remainder += modulus;
     }
-    return result;
+    return remainder;
 }
 
-int64_t normalizeModulo(int64_t value, int64_t modulus)
-{
-    const int64_t remainder = value % modulus;
-    return remainder < 0 ? remainder + modulus : remainder;
+string divisionLine(int64_t a, int64_t b, int64_t q, int64_t r) {
+    return to_string(a) + " = " + to_string(q) + " * " +
+           to_string(b) + " + " + to_string(r);
 }
 
-string divisionLine(int64_t a, int64_t b, int64_t q, int64_t r)
-{
-    ostringstream line;
-    line << a << " = " << q << " * " << b << " + " << r;
-    return line.str();
-}
 
-}
+const map<Algorithm, AlgorithmInfo> &algorithmCatalog() { return algorithms; }
 
-const map<Algorithm, AlgorithmInfo> &algorithmCatalog()
-{
-    return algorithms;
-}
-
-string algorithmKey(Algorithm algorithm)
-{
+string algorithmKey( Algorithm algorithm) {
     const auto it = algorithms.find(algorithm);
-    return it == algorithms.end() ? string{} : it->second.key;
+    if (it == algorithms.end()) {
+        return string{};
+    }
+    return it->second.key;
 }
 
-string algorithmLabel(Algorithm algorithm)
-{
+string algorithmLabel(Algorithm algorithm) {
     const auto it = algorithms.find(algorithm);
-    return it == algorithms.end() ? string{} : it->second.label;
+    if (it == algorithms.end()) {
+        return string{};
+    }
+    return it->second.label;
 }
 
-bool algorithmFromKey(const string &key, Algorithm &algorithm)
-{
+bool algorithmFromKey(const string &key, Algorithm &algorithm) {
     for (const auto &entry : algorithms) {
         if (entry.second.key == key) {
             algorithm = entry.first;
@@ -86,24 +80,22 @@ bool algorithmFromKey(const string &key, Algorithm &algorithm)
     return false;
 }
 
-int64_t gcd(int64_t a, int64_t b)
-{
+int64_t gcd(int64_t a, int64_t b) {
     while (b != 0) {
         const int64_t remainder = a % b;
         a = b;
-        b = remainder;
+        b =remainder;
     }
     return a;
 }
 
-bool validate(const Input &input, string &error)
-{
+bool validate( const Input &input, string &error ) {
     error.clear();
     const auto inRange = [](int64_t value) {
         return value >= 0 && value <= maximumOperand;
     };
 
-    switch (input.algorithm) {
+    switch ( input.algorithm ) {
     case Algorithm::Euclid:
         if (!inRange(input.a) || !inRange(input.b)) {
             error = "Для алгоритма Евклида A и B должны быть в диапазоне от 0 до 1 000 000 000.";
@@ -116,10 +108,9 @@ bool validate(const Input &input, string &error)
         return true;
 
     case Algorithm::ModularInverse:
-        if (!inRange(input.a) || !inRange(input.n) || input.a == 0 || input.n < 2) {
+        if (!inRange(input.a) ||  !inRange(input.n) || input.a == 0 || input.n < 2) {
             error = "Для обратного элемента требуется 1 <= A <= 1 000 000 000 и 2 <= N <= 1 000 000 000.";
-            return false;
-        }
+            return false; }
         if (gcd(input.a, input.n) != 1) {
             error = "Обратный элемент существует только при НОД(A, N) = 1.";
             return false;
@@ -142,17 +133,20 @@ bool validate(const Input &input, string &error)
     }
 
     error = "Неизвестный алгоритм.";
-    return false;
-}
+    return false; }
 
-bool solve(const Input &input, Solution &solution, string &error)
-{
+
+bool solve( const Input &input, Solution &solution, string &error ) {
     solution = {};
     if (!validate(input, error)) {
         return false;
     }
 
-    ostringstream line;
+    //все шаги решения собираются в один список строк для вывода в интерфейсе
+    const auto addStep = [&solution](const string &line) {
+        solution.steps.push_back(line);
+    };
+
     switch (input.algorithm) {
     case Algorithm::Euclid: {
         int64_t a = input.a;
@@ -161,20 +155,14 @@ bool solve(const Input &input, Solution &solution, string &error)
         while (b != 0) {
             const int64_t quotient = a / b;
             const int64_t remainder = a % b;
-            line.str({});
-            line.clear();
-            line << "Шаг " << step++ << ": " << divisionLine(a, b, quotient, remainder);
-            solution.steps.push_back(line.str());
+            addStep("Шаг " + to_string(step++) + ": " +
+                    divisionLine(a, b, quotient, remainder));
             a = b;
             b = remainder;
         }
         solution.answer = a;
-        line.str({});
-        line.clear();
-        line << "Итог: НОД(" << input.a << ", " << input.b << ") = " << solution.answer << ".";
-        solution.steps.push_back(line.str());
-        return true;
-    }
+        addStep("Итог: НОД(" + to_string(input.a) + ", " + to_string(input.b) + ") = " + to_string(solution.answer) + ".");
+        return true; }
 
     case Algorithm::ModularInverse: {
 
@@ -185,23 +173,18 @@ bool solve(const Input &input, Solution &solution, string &error)
         int64_t modulusCoefficient0 = 0;
         int64_t modulusCoefficient1 = 1;
         int step = 1;
+
         while (remainder1 != 0) {
             const int64_t quotient = remainder0 / remainder1;
             const int64_t remainder2 = remainder0 % remainder1;
-            line.str({});
-            line.clear();
-            line << "Шаг " << step++ << ": "
-                 << divisionLine(remainder0, remainder1, quotient, remainder2);
-            solution.steps.push_back(line.str());
+            addStep("Шаг " + to_string(step++) + ": " + divisionLine(remainder0, remainder1, quotient, remainder2));
 
             const int64_t coefficient2 = coefficient0 - quotient * coefficient1;
-            const int64_t modulusCoefficient2 =
-                modulusCoefficient0 - quotient * modulusCoefficient1;
-            line.str({});
-            line.clear();
-            line << "  Коэффициенты нового остатка: x = " << coefficient2
-                 << ", y = " << modulusCoefficient2 << ".";
-            solution.steps.push_back(line.str());
+            const int64_t modulusCoefficient2 = modulusCoefficient0 - quotient * modulusCoefficient1;
+            addStep("  Коэффициенты нового остатка: x = " +
+                    to_string(coefficient2) + ", y = " +
+                    to_string(modulusCoefficient2) + ".");
+
             remainder0 = remainder1;
             remainder1 = remainder2;
             coefficient0 = coefficient1;
@@ -211,62 +194,51 @@ bool solve(const Input &input, Solution &solution, string &error)
         }
 
         solution.answer = normalizeModulo(coefficient0, input.n);
-        line.str({});
-        line.clear();
-        line << "Тождество Безу: " << input.a << " * (" << coefficient0 << ") + "
-             << input.n << " * (" << modulusCoefficient0 << ") = " << remainder0 << ".";
-        solution.steps.push_back(line.str());
-        line.str({});
-        line.clear();
-        line << "Обратный элемент: " << coefficient0 << " mod " << input.n
-             << " = " << solution.answer << ".";
-        solution.steps.push_back(line.str());
-        return true;
-    }
+        addStep("Тождество Безу: " + to_string(input.a) + " * (" +
+                to_string(coefficient0) + ") + " + to_string(input.n) +
+                " * (" + to_string(modulusCoefficient0) + ") = " +
+                to_string(remainder0) + ".");
+        addStep("Обратный элемент: " + to_string(coefficient0) + " mod " +
+                to_string(input.n) + " = " + to_string(solution.answer) + ".");
+        return true; }
 
     case Algorithm::ModularPower: {
         int64_t result = 1 % input.n;
         int64_t base = input.a % input.n;
         int64_t exponent = input.b;
         int step = 1;
-        line << "Вычисляем " << input.a << "^" << input.b << " mod " << input.n << ".";
-        solution.steps.push_back(line.str());
+
+        addStep("Вычисляем " + to_string(input.a) + "^" + to_string(input.b) + " mod " + to_string(input.n) + ".");
         while (exponent > 0) {
-            line.str({});
-            line.clear();
-            line << "Шаг " << step++ << ": показатель = " << exponent
-                 << ", основание = " << base << ", накопленный результат = " << result << ".";
-            solution.steps.push_back(line.str());
-            if ((exponent & 1) != 0) {
+            addStep("Шаг " + to_string(step++) + ": показатель = " +
+                    to_string(exponent) + ", основание = " +
+                    to_string(base) + ", накопленный результат = " +
+                    to_string(result) + ".");
+
+            if (exponent % 2 == 1) {
                 result = multiplyModulo(result, base, input.n);
-                line.str({});
-                line.clear();
-                line << "  Бит равен 1: результат = " << result << " (mod " << input.n << ").";
-                solution.steps.push_back(line.str());
+                addStep("  Бит равен 1: результат = " + to_string(result) +
+                        " (mod " + to_string(input.n) + ").");
             }
-            exponent >>= 1;
+            exponent /= 2;
+            
             if (exponent > 0) {
                 base = multiplyModulo(base, base, input.n);
-                line.str({});
-                line.clear();
-                line << "  Квадрат основания = " << base << " (mod " << input.n << ").";
-                solution.steps.push_back(line.str());
+                addStep("  Квадрат основания = " + to_string(base) +
+                        " (mod " + to_string(input.n) + ").");
             }
         }
         solution.answer = result;
-        line.str({});
-        line.clear();
-        line << "Итог: " << input.a << "^" << input.b << " mod " << input.n
-             << " = " << solution.answer << ".";
-        solution.steps.push_back(line.str());
+        addStep("Итог: " + to_string(input.a) + "^" + to_string(input.b) +
+                " mod " + to_string(input.n) + " = " +
+                to_string(solution.answer) + ".");
         return true;
     }
 
-    case Algorithm::EulerTotient: {
+    case Algorithm::EulerTotient:  {
         int64_t remaining = input.n;
         int64_t phi = input.n;
-        line << "Разложение N = " << input.n << " на простые множители:";
-        solution.steps.push_back(line.str());
+        addStep("Разложение N = " + to_string(input.n) + " на простые множители:");
 
         for (int64_t prime = 2; prime <= remaining / prime; ++prime) {
             if (remaining % prime != 0) {
@@ -278,30 +250,24 @@ bool solve(const Input &input, Solution &solution, string &error)
                 ++power;
             } while (remaining % prime == 0);
             phi -= phi / prime;
-            line.str({});
-            line.clear();
-            line << "Простой делитель " << prime << " (степень " << power
-                 << "): применяем φ = φ * (1 - 1/" << prime << ") = " << phi << ".";
-            solution.steps.push_back(line.str());
+            addStep("Простой делитель " + to_string(prime) + " (степень " +
+                    to_string(power) + "): применяем φ = φ * (1 - 1/" +
+                    to_string(prime) + ") = " + to_string(phi) + ".");
         }
+
         if (remaining > 1) {
             phi -= phi / remaining;
-            line.str({});
-            line.clear();
-            line << "Остался простой множитель " << remaining << ": φ = " << phi << ".";
-            solution.steps.push_back(line.str());
+            addStep("Остался простой множитель " + to_string(remaining) +
+                    ": φ = " + to_string(phi) + ".");
         }
         solution.answer = phi;
-        line.str({});
-        line.clear();
-        line << "Итог: φ(" << input.n << ") = " << solution.answer << ".";
-        solution.steps.push_back(line.str());
+        addStep("Итог: φ(" + to_string(input.n) + ") = " +
+                to_string(solution.answer) + ".");
         return true;
     }
     }
 
     error = "Неизвестный алгоритм.";
-    return false;
-}
+    return false; }
 
 }

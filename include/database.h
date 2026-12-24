@@ -4,15 +4,18 @@
 
 #include <QSqlDatabase>
 #include <QString>
+#include <string>
+
+using namespace std;
 
 class QSqlError;
 
-class Database final {
+class Database {
 public:
     static Database &instance();
 
     bool open(const ConnectionSettings &settings, QString &error);
-    bool checkSchema(QString &error) const;
+    QString checkSchema() const;
     void close();
     bool isOpen() const;
     QSqlDatabase connection() const;

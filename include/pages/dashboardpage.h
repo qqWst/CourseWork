@@ -4,9 +4,11 @@
 
 #include <functional>
 
-class DashboardPage final : public QWidget {
+using namespace std;
+
+class DashboardPage : public QWidget {
 public:
-    using NavigateCallback = std::function<void(int)>;
+    using NavigateCallback = function<void(int)>;
 
     explicit DashboardPage(NavigateCallback navigate, QWidget *parent = nullptr);
 

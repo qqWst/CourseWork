@@ -1,20 +1,25 @@
 #pragma once
 
-#include <algorithm>
 #include <cstddef>
-#include <iterator>
 #include <vector>
+
+using namespace std;
 
 namespace AssessmentVariantSelection {
 
-inline std::size_t nextVariantIndex(const std::vector<int> &assignmentCounts)
+inline size_t nextVariantIndex(const vector<int> &assignmentCounts)
 {
     if (assignmentCounts.empty()) {
-        return assignmentCounts.size();
+        return 0;
     }
-    return static_cast<std::size_t>(
-        std::distance(assignmentCounts.begin(),
-                      std::min_element(assignmentCounts.begin(), assignmentCounts.end())));
+
+    size_t bestIndex = 0;
+    for (size_t index = 1; index < assignmentCounts.size(); ++index) {
+        if (assignmentCounts[index] < assignmentCounts[bestIndex]) {
+            bestIndex = index;
+        }
+    }
+    return bestIndex;
 }
 
 }

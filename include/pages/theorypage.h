@@ -6,12 +6,14 @@
 #include <QWidget>
 #include <vector>
 
+using namespace std;
+
 class QLabel;
 class QListWidget;
 class QPushButton;
 class QTextBrowser;
 
-class TheoryPage final : public QWidget {
+class TheoryPage : public QWidget {
 public:
     explicit TheoryPage(User user, QWidget *parent = nullptr);
     void refresh();
@@ -21,9 +23,12 @@ private:
     void importLesson();
     void exportLesson();
 
+    QString chooseMarkdownFile(const QString &title, const QString &defaultName,
+                               bool forSaving);
+
     User mUser;
     LessonRepository mRepository;
-    std::vector<LessonRecord> mLessons;
+    vector<LessonRecord> mLessons;
     QListWidget *mTopics = nullptr;
     QTextBrowser *mBrowser = nullptr;
     QLabel *mFeedback = nullptr;

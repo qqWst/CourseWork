@@ -5,13 +5,15 @@
 #include <QDialog>
 #include <vector>
 
+using namespace std;
+
 class QCheckBox;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
 class QTableWidget;
 
-class TestBuilderDialog final : public QDialog {
+class TestBuilderDialog : public QDialog {
 public:
     explicit TestBuilderDialog(QWidget *parent = nullptr);
 
@@ -31,7 +33,7 @@ private:
     bool finalizeDefinition();
 
     AssessmentDefinition mDefinition;
-    std::vector<BuilderQuestion> mQuestions;
+    vector<BuilderQuestion> mQuestions;
     QLineEdit *mTitleEdit = nullptr;
     QSpinBox *mVariantCount = nullptr;
     QSpinBox *mDifficulty = nullptr;
