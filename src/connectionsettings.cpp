@@ -10,11 +10,17 @@
 
 using namespace std;
 
-QString appConfigDirectory() return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+QString appConfigDirectory() {
+    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+}
 
-QString passwordFilePath() return QDir(appConfigDirectory()).filePath(QString("pgpass"));
+QString passwordFilePath(){
+    return QDir(appConfigDirectory()).filePath(QString("pgpass"));
+}
 
-QString settingsFilePath() return QDir(appConfigDirectory()).filePath(QString("settings.ini"));
+QString settingsFilePath() {
+    return QDir(appConfigDirectory()).filePath(QString("settings.ini"));
+}
 
 QString environmentOrSetting(const QSettings &store, const char *environmentName,
                              const QString &settingKey, const QString &defaultValue) {
@@ -122,13 +128,15 @@ bool removePasswordFile(QString &error) {
 bool hasNewline(const QString &text) return text.contains('\n') || text.contains('\r');
 
 ConnectionSettings ConnectionSettingsStore::load() {
+
     QSettings store(settingsFilePath(), QSettings::IniFormat);
     ConnectionSettings settings;
     settings.host = environmentOrSetting(store, "PGHOST", QString("database/host"),
                                          QString("localhost"));
-    settings.databaseName = environmentOrSetting(
-        store, "PGDATABASE", QString("database/name"),
-        QString("cryptomath_educator"));
+
+    settings.databaseName = environmentOrSetting( store, "PGDATABASE"
+                , QString("database/name"), QString("cryptomath_educator"));
+                
     settings.userName = environmentOrSetting(store, "PGUSER", QString("database/user"),
                                               QString("cryptomath_app"));
 

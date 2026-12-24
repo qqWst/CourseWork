@@ -22,8 +22,8 @@ const char *const linkButtonStyle =
     "QPushButton:hover { color: #1d5c40; text-decoration: underline; }";
 
 AuthDialog::AuthDialog(QWidget *parent)
-    : QDialog(parent)
-{
+    : QDialog(parent) {
+
     setWindowTitle(QString("CryptoMath Educator"));
     setWindowFlag(Qt::WindowContextHelpButtonHint, false);
 
@@ -143,20 +143,17 @@ AuthDialog::AuthDialog(QWidget *parent)
     adjustSize();
 }
 
-User AuthDialog::authenticatedUser() const
-{
+User AuthDialog::authenticatedUser() const {
     return mUser;
 }
 
-void AuthDialog::setInputsEnabled(bool enabled)
-{
+void AuthDialog::setInputsEnabled(bool enabled) {
     mSubmitButton->setEnabled(enabled);
     mStudentModeButton->setEnabled(enabled);
     mTeacherModeButton->setEnabled(enabled);
 }
 
-void AuthDialog::toggleStudentMode()
-{
+void AuthDialog::toggleStudentMode() {
     if (mMode == Mode::TeacherLogin || mMode == Mode::TeacherRegistration) {
         return;
     }
@@ -166,8 +163,7 @@ void AuthDialog::toggleStudentMode()
     updateMode();
 }
 
-void AuthDialog::toggleTeacherMode()
-{
+void AuthDialog::toggleTeacherMode(){
     if (mMode == Mode::TeacherLogin || mMode == Mode::TeacherRegistration) {
         mMode = mFirstRun ? Mode::StudentRegistration : Mode::StudentLogin;
     } else {
@@ -177,9 +173,8 @@ void AuthDialog::toggleTeacherMode()
     updateMode();
 }
 
-void AuthDialog::updateMode()
-{
-    // Тексты для четырёх режимов удобнее задать таблицей, чем вложенными тернарными операторами.
+void AuthDialog::updateMode(){
+
     struct ModeText {
         const char *submit;
         const char *studentToggle;
@@ -231,8 +226,7 @@ void AuthDialog::updateMode()
     mHint->setText(QString::fromUtf8(text.hint));
 }
 
-void AuthDialog::openConnectionSettings()
-{
+void AuthDialog::openConnectionSettings() {
     const ConnectionSettings previous = ConnectionSettingsStore::load();
     ConnectionDialog dialog(previous, QString(), this);
     if (dialog.exec() == QDialog::Accepted) {
@@ -288,14 +282,12 @@ void AuthDialog::refreshDatabaseState()
     showError({});
 }
 
-void AuthDialog::showError(const QString &text)
-{
+void AuthDialog::showError(const QString &text){
     mErrorLabel->setText(text);
     mErrorLabel->setVisible(!text.isEmpty());
 }
 
-void AuthDialog::submit()
-{
+void AuthDialog::submit(){
     showError({});
     const QString username = mUsernameEdit->text().trimmed();
     const QString password = mPasswordEdit->text();

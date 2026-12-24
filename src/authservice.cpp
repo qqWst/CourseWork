@@ -23,14 +23,15 @@ constexpr int pbkdf2Iterations = 210'000;
 constexpr int minimumIterations = 100'000;
 constexpr int maximumIterations = 1'000'000;
 
-QByteArray hmacSha256(const QByteArray &key, const QByteArray &message) return QMessageAuthenticationCode::hash(message, key, QCryptographicHash::Sha256);
+QByteArray hmacSha256(const QByteArray &key, const QByteArray &message){
+    return QMessageAuthenticationCode::hash(message, key, QCryptographicHash::Sha256);
+}
 
 
 // PBKDF2-HMAC-SHA256 - один блок длиной 32 байта, получаемый цепочкой
 // U1 = HMAC(key, salt || INT(1)), Ui = HMAC(key, U(i-1)) и XOR всех Ui.
 // в sql хранится только соль и итоговый хеш
-QByteArray derivePassword(const QString &password, const QByteArray &salt, int iterations)
-{
+QByteArray derivePassword(const QString &password, const QByteArray &salt, int iterations) {
     const QByteArray key = password.toUtf8();
     QByteArray block = salt + QByteArray(3, '\0') + QByteArray(1, '\1');
 
@@ -171,7 +172,7 @@ bool AuthService::accountExists(const QString &condition, bool &result, QString 
 
 bool AuthService::hasAccounts( bool &hasAccountsResult, QString &error) const {
     error.clear();
-    if (!accountExists(QString("TRUE"), hasAccountsResult, error)) {
+    if (!accountExists( QString("TRUE"), hasAccountsResult , error)) {
         if (error.isEmpty()) {
             error = QString("Не удалось проверить список учётных записей.");
         }
