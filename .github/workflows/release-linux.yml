@@ -31,9 +31,10 @@ jobs:
       - name: Архив поставки
         run: |
           mkdir -p package/cryptomath-educator-${{ github.ref_name }}
-          cp build/cryptomath-educator package/cryptomath-educator-${{ github.ref_name }}/
+          cp build/CryptoMathEducator package/cryptomath-educator-${{ github.ref_name }}/
           cp docker-compose.yml run.sh schema.sql README.md \
              package/cryptomath-educator-${{ github.ref_name }}/
+          chmod +x package/cryptomath-educator-${{ github.ref_name }}/run.sh
           cd package
           tar -czvf cryptomath-educator-${{ github.ref_name }}-linux-x86_64.tar.gz \
              cryptomath-educator-${{ github.ref_name }}
