@@ -13,26 +13,7 @@
 
 ## Языки и стыки между ними
 
-В проекте несколько языков, и каждый отвечает за свой слой. Границы намеренно помечены комментариями в коде (`Граница ...`).
-
-```text
-[POSIX sh]  run.sh ──[YAML]──▶ docker-compose.yml ──[sh]──▶ init-db.sh
-                                                              │
-                                                              ▼ psql / SQL
-[C++17]  src/cryptomath.cpp, src/exercise.cpp   (чистая математика, без Qt)
-             ▲ вызовы solve()/validate()/check()
-[C++17 + Qt6 Widgets]  src/main.cpp, authdialog.cpp, pages/*.cpp
-             │ QSqlQuery / QPSQL (плагин QtSql)
-             ▼
-[C]      libpq ──▶ [PostgreSQL] ◀── SQL: database/schema.sql
-             ▲
-             │ PGPASSFILE (.ini + pgpass из connectionsettings.cpp)
-
-[CMake]  CMakeLists.txt ──AUTORCC──▶ [XML] resources/resources.qrc
-             │                          └──▶ [Markdown] resources/lectures/*.md
-             ▼                                   │ QFile(":/lectures/algebra.md")
-       исполняемый файл ─────────────────────────┘ → lesson.content_md → QTextBrowser
-```
+В проекте несколько языков, и каждый отвечает за свой слой.
 
 | Граница | Где в коде | Как связаны |
 | --- | --- | --- |
@@ -111,9 +92,3 @@ psql -U cryptomath_app -d cryptomath_educator -f database/schema.sql
 | `PGUSER` | `cryptomath_app` | роль PostgreSQL |
 | `PGPASSWORD` | не задана | необязательный пароль подключения |
 | `CRYPTOMATH_ADMIN_SETUP_TOKEN` | не задан | одноразовый код для создания первого преподавателя |
-
-Настройте эти переменные в окружении запуска Qt Creator. Для постоянного хранения пароля предпочтителен файл `pgpass` вне репозитория; не добавляйте пароль или локальные секреты в Git. Если Qt сообщает, что не может загрузить QPSQL, проверьте наличие плагина `qsqlpsql` в каталоге `plugins/sqldrivers` активного Qt Kit и доступность совместимого `libpq` в `PATH` (`QT_DEBUG_PLUGINS=1` для диагностики).
-
-## Ограничения учебного варианта
-
-Входные операнды ограничены диапазоном `0…1 000 000 000`. Для алгоритма Евклида нулевые одновременно A и B недопустимы; для обратного элемента требуется `НОД(A,N)=1`; для модульных операций и функции Эйлера `N ≥ 2`. Умножение по модулю реализовано без `__int128`, чтобы решение оставалось переносимым.
