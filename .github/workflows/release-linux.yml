@@ -3,13 +3,13 @@ name: Release Linux
 on:
   push:
     tags: ['v*']
-    
+
 permissions:
   contents: write
-  
+
 jobs:
   build:
-    runs-on: ubuntu-22.04       
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
 
@@ -30,21 +30,30 @@ jobs:
 
       - name: Автотесты
         run: ctest --test-dir build --output-on-failure
+        env:
+          QT_QPA_PLATFORM: offscreen
 
       - name: Архив поставки
         run: |
-          mkdir -p package/cryptomath-educator-${{ github.ref_name }}
-          cp build/cryptomath-educator package/cryptomath-educator-${{ github.ref_name }}/
-          cp docker-compose.yml run.sh schema.sql README.md \
-             package/cryptomath-educator-${{ github.ref_name }}/
+          VER=${{ github.ref_name }}
+          mkdir -p package/cryptomath-educator-$VER-client
+          cp build/CryptoMathEducator package/cryptomath-educator-$VER-client/
+          cp README-client.md package/cryptomath-educator-$VER-client/README.md
+          mkdir -p package/cryptomath-educator-$VER-server
+          cp docker-compose.yml schema.sql run.sh .env.example \
+             package/cryptomath-educator-$VER-server/
+          cp README-server.md package/cryptomath-educator-$VER-server/README.md
+          chmod +x package/cryptomath-educator-$VER-server/run.sh
           cd package
-          tar -czvf cryptomath-educator-${{ github.ref_name }}-linux-x86_64.tar.gz \
-             cryptomath-educator-${{ github.ref_name }}
+          tar -czvf cryptomath-educator-$VER-linux-x86_64-client.tar.gz cryptomath-educator-$VER-client
+          tar -czvf cryptomath-educator-$VER-linux-x86_64-server.tar.gz cryptomath-educator-$VER-server
 
       - name: Публикация релиза
         uses: softprops/action-gh-release@v2
         with:
-          files: package/cryptomath-educator-*-linux-x86_64.tar.gz
+          files: |
+            package/cryptomath-educator-*-client.tar.gz
+            package/cryptomath-educator-*-server.tar.gz
           body: |
-            Требования: Linux x86_64, Docker (для PostgreSQL).
-            Запуск: ./run.sh up, затем бинарник приложения.
+            Два комплекта: client — приложение без зависимостей,
+            server — развёртывание PostgreSQL в Docker одной командой.
