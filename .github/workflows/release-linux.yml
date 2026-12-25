@@ -38,11 +38,11 @@ jobs:
           VER=${{ github.ref_name }}
           mkdir -p package/cryptomath-educator-$VER-client
           cp build/CryptoMathEducator package/cryptomath-educator-$VER-client/
-          cp README-client.md package/cryptomath-educator-$VER-client/README.md
+          cp package/cryptomath-educator-$VER-client/README.md
           mkdir -p package/cryptomath-educator-$VER-server
           cp docker-compose.yml schema.sql run.sh .env.example \
              package/cryptomath-educator-$VER-server/
-          cp README-server.md package/cryptomath-educator-$VER-server/README.md
+          cp package/cryptomath-educator-$VER-server/README.md
           chmod +x package/cryptomath-educator-$VER-server/run.sh
           cd package
           tar -czvf cryptomath-educator-$VER-linux-x86_64-client.tar.gz cryptomath-educator-$VER-client
