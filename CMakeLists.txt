@@ -43,6 +43,7 @@ add_executable(CryptoMathEducator
     src/pages/practicepage.cpp
     src/pages/theorypage.cpp
     src/pages/assessmentpage.cpp
+    src/sqlqueryloader.cpp
     include/database.h
     include/connectionsettings.h
     include/connectiondialog.h
@@ -60,6 +61,7 @@ add_executable(CryptoMathEducator
     include/pages/practicepage.h
     include/pages/theorypage.h
     include/pages/assessmentpage.h
+    include/sqlqueryloader.h
     resources/resources.qrc
 )
 target_include_directories(CryptoMathEducator PRIVATE include)

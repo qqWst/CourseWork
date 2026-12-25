@@ -1,5 +1,5 @@
 #include "lessonrepository.h"
-
+#include "sqlqueryloader.h"
 #include "database.h"
 
 #include <QByteArray>
@@ -56,9 +56,7 @@ bool LessonRepository::ensureBuiltInLessons(QString &error) const {
     }
 
     QSqlQuery query(database);
-    const QString insertSql = QString(
-        "INSERT INTO lesson (lesson_key, title, content_md, is_builtin) "
-        "VALUES (?, ?, ?, TRUE) ON CONFLICT (lesson_key) DO NOTHING");
+    const QString insertSql = SqlQueryLoader::load(QString("insert_built_in_lesson"));
 
     if (!query.prepare(insertSql)) {
         error = Database::userMessage(query.lastError());
@@ -105,12 +103,7 @@ vector<LessonRecord> LessonRepository::list( QString &error) const {
     vector<LessonRecord> result;
     QSqlQuery query(Database::instance().connection());
     
-    if (!query.exec(QString(
-            "SELECT title, content_md "
-            "FROM lesson ORDER BY is_builtin DESC, "
-            "CASE lesson_key WHEN 'algebra' THEN 1 WHEN 'modular-arithmetic' THEN 2 "
-            "WHEN 'primes-euler' THEN 3 WHEN 'euclid-inverse' THEN 4 "
-            "WHEN 'cpp-examples' THEN 5 ELSE 100 END, title COLLATE \"C\" ASC, lesson_id ASC"))) {
+    if (!query.exec(SqlQueryLoader::load(QString("list_lessons")))) {
         error = Database::userMessage(query.lastError());
         return result;
     }
@@ -149,10 +142,7 @@ QString LessonRepository::addImported(const QString &title, const QString &markd
     // проверка role = 'teacher' в самом sql не дает возможности импортировать лекцию под чужим id
     QSqlQuery query(Database::instance().connection());
 
-    if (!runLessonQuery(query,
-             QString("INSERT INTO lesson (lesson_key, title, content_md, is_builtin, created_by) "
-                            "SELECT ?, ?, ?, FALSE, user_id FROM app_user "
-                            "WHERE user_id = ? AND role = 'teacher'"),
+    if (!runLessonQuery(query, SqlQueryLoader::load(QString("insert_imported_lesson")),
              {QString("imported-%1").arg( QUuid::createUuid().toString(QUuid::WithoutBraces)),
               cleanTitle, markdown, teacherId}, error)) { return error; }
 

@@ -1,5 +1,5 @@
 #include "authservice.h"
-
+#include "sqlqueryloader.h"
 #include "connectionsettings.h"
 #include "database.h"
 
@@ -96,9 +96,7 @@ bool createAccount(const QString &username, const QString &password, UserRole ro
     const QByteArray hash = derivePassword(password, salt, pbkdf2Iterations);
     QSqlQuery query(Database::instance().connection());
 
-    if (!query.prepare(QString(
-            "INSERT INTO app_user (username, password_salt, password_hash, password_iterations, role) "
-            "VALUES (?, ?, ?, ?, ?) RETURNING user_id"))) {
+    if (!query.prepare(SqlQueryLoader::load(QString("insert_user")))) {
         error = Database::userMessage(query.lastError());
         return false;
     }
@@ -115,8 +113,7 @@ bool createAccount(const QString &username, const QString &password, UserRole ro
         if (cause.nativeErrorCode() == QString("23505") &&
             role == UserRole::Teacher) {
             QSqlQuery teacherQuery(Database::instance().connection());
-            if ( teacherQuery.exec(QString(
-                    "SELECT EXISTS (SELECT 1 FROM app_user WHERE role = 'teacher')")) &&
+            if ( teacherQuery.exec(SqlQueryLoader::load(QString("exists_teacher"))) &&
                 teacherQuery.next() && teacherQuery.value(0).toBool()) {
                 error = QString("Аккаунт преподавателя уже зарегистрирован в этой учебной группе.");
             } else {
@@ -155,11 +152,9 @@ bool runAuthQuery(QSqlQuery &query, const QString &sql, const QVariantList &bind
     return true;
 }
 
-bool AuthService::accountExists(const QString &condition, bool &result, QString &error) const{
-    // condition формируется только внутри этого файла и не содержит данных пользователя
+bool AuthService::accountExists(const QString &queryName, bool &result, QString &error) const {
     QSqlQuery query(Database::instance().connection());
-    const QString sql = QString("SELECT EXISTS (SELECT 1 FROM app_user WHERE %1)").arg(condition);
-    if (!query.exec(sql)) {
+    if (!query.exec(SqlQueryLoader::load(queryName))) {
         error = Database::userMessage(query.lastError());
         return false;
     }
@@ -172,7 +167,7 @@ bool AuthService::accountExists(const QString &condition, bool &result, QString 
 
 bool AuthService::hasAccounts( bool &hasAccountsResult, QString &error) const {
     error.clear();
-    if (!accountExists( QString("TRUE"), hasAccountsResult , error)) {
+    if (!accountExists(QString("exists_any_user"), hasAccountsResult , error)) {
         if (error.isEmpty()) {
             error = QString("Не удалось проверить список учётных записей.");
         }
@@ -182,13 +177,12 @@ bool AuthService::hasAccounts( bool &hasAccountsResult, QString &error) const {
 
 bool AuthService::hasTeacher(bool &hasTeacherResult, QString &error) const{
     error.clear();
-    if (!accountExists(QString("role = 'teacher'"), hasTeacherResult, error)) {
+    if (!accountExists(QString("exists_teacher"), hasTeacherResult, error)) {
         if (error.isEmpty()) {
             error = QString("Не удалось проверить учётную запись преподавателя.");
         }
         return false;
     }
-
     return true;
 }
 
@@ -230,10 +224,8 @@ optional<User> AuthService::authenticate(const QString &username, const QString 
     error.clear();
     const QString normalizedUsername = username.trimmed();
     QSqlQuery query(Database::instance().connection());
-    if (!runAuthQuery(query,
-             QString("SELECT user_id, username, password_salt, password_hash, "
-                            "password_iterations, role FROM app_user WHERE username = ?"),
-             {normalizedUsername}, error))  return nullopt; 
+    if (!runAuthQuery(query, SqlQueryLoader::load(QString("find_user_for_auth"))
+                                                 , {normalizedUsername}, error))  return nullopt; 
 
     if (!query.next()) {
         // для несуществующего логина также тратим столько времени на PBKDF2, сколько на проверку реального аккаунта

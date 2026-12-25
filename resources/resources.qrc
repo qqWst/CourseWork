@@ -5,5 +5,30 @@
         <file alias="lectures/primes_euler.md">lectures/primes_euler.md</file>
         <file alias="lectures/euclid_inverse.md">lectures/euclid_inverse.md</file>
         <file alias="lectures/cpp_examples.md">lectures/cpp_examples.md</file>
+        <file alias="queries/schema_check.sql">queries/schema_check.sql</file>
+        <file alias="queries/insert_user.sql">queries/insert_user.sql</file>
+        <file alias="queries/exists_any_user.sql">queries/exists_any_user.sql</file>
+        <file alias="queries/exists_teacher.sql">queries/exists_teacher.sql</file>
+        <file alias="queries/find_user_for_auth.sql">queries/find_user_for_auth.sql</file>
+        <file alias="queries/insert_built_in_lesson.sql">queries/insert_built_in_lesson.sql</file>
+        <file alias="queries/list_lessons.sql">queries/list_lessons.sql</file>
+        <file alias="queries/insert_imported_lesson.sql">queries/insert_imported_lesson.sql</file>
+        <file alias="queries/insert_built_in_test.sql">queries/insert_built_in_test.sql</file>
+        <file alias="queries/insert_teacher_test.sql">queries/insert_teacher_test.sql</file>
+        <file alias="queries/insert_variant.sql">queries/insert_variant.sql</file>
+        <file alias="queries/update_built_in_test_title.sql">queries/update_built_in_test_title.sql</file>
+        <file alias="queries/list_tests_for_teacher.sql">queries/list_tests_for_teacher.sql</file>
+        <file alias="queries/list_tests_for_student.sql">queries/list_tests_for_student.sql</file>
+        <file alias="queries/detailed_results_for_teacher.sql">queries/detailed_results_for_teacher.sql</file>
+        <file alias="queries/detailed_results_for_student.sql">queries/detailed_results_for_student.sql</file>
+        <file alias="queries/select_assignment_for_update.sql">queries/select_assignment_for_update.sql</file>
+        <file alias="queries/select_test_for_start.sql">queries/select_test_for_start.sql</file>
+        <file alias="queries/select_variant_assignment_counts.sql">queries/select_variant_assignment_counts.sql</file>
+        <file alias="queries/insert_assignment.sql">queries/insert_assignment.sql</file>
+        <file alias="queries/select_attempt_count.sql">queries/select_attempt_count.sql</file>
+        <file alias="queries/select_variant_questions.sql">queries/select_variant_questions.sql</file>
+        <file alias="queries/select_assignment_for_submit.sql">queries/select_assignment_for_submit.sql</file>
+        <file alias="queries/insert_attempt.sql">queries/insert_attempt.sql</file>
+        <file alias="queries/insert_answer.sql">queries/insert_answer.sql</file>
     </qresource>
 </RCC>
