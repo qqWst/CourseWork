@@ -38,16 +38,15 @@ jobs:
           VER=${{ github.ref_name }}
           mkdir -p package/cryptomath-educator-$VER-client
           cp build/CryptoMathEducator package/cryptomath-educator-$VER-client/
-          cp package/cryptomath-educator-$VER-client/README.md
           mkdir -p package/cryptomath-educator-$VER-server
-          cp docker-compose.yml schema.sql run.sh .env.example \
-             package/cryptomath-educator-$VER-server/
-          cp package/cryptomath-educator-$VER-server/README.md
+          for f in docker-compose.yml schema.sql run.sh .env.example; do
+            [ -f "$f" ] && cp "$f" package/cryptomath-educator-$VER-server/
+          done
           chmod +x package/cryptomath-educator-$VER-server/run.sh
           cd package
           tar -czvf cryptomath-educator-$VER-linux-x86_64-client.tar.gz cryptomath-educator-$VER-client
           tar -czvf cryptomath-educator-$VER-linux-x86_64-server.tar.gz cryptomath-educator-$VER-server
-
+     
       - name: Публикация релиза
         uses: softprops/action-gh-release@v2
         with:
