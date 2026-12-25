@@ -1,138 +1,102 @@
-#!/bin/sh
-# Граница sh → YAML → SQL: скрипт читает .env и запускает docker compose
-# (docker-compose.yml), который монтирует database/schema.sql и init-db.sh в контейнер.
-set -eu
+#!/bin/bash
+# run.sh — управление сервером БД CryptoMath Educator
+# Использование: ./run.sh up | down | status | backup | restore <файл.sql> | logs
+set -e
 
-rootDir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-cd "$rootDir"
-envFile=${ENV_FILE:-$rootDir/.env}
+DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$DIR"
 
-if [ ! -f "$envFile" ]; then
-    echo "Не найден $envFile. Скопируйте .env.example в .env и задайте секреты." >&2
-    exit 1
+DB_USER="cryptomath_owner"
+DB_NAME="cryptomath_educator"
+
+# Если текущий пользователь не в группе docker — работаем через sudo
+if docker info >/dev/null 2>&1; then
+  D="docker"
+else
+  D="sudo docker"
 fi
 
-readEnvValue()
-{
-    awk -v key="$1" '
-        index($0, "=") && substr($0, 1, index($0, "=") - 1) == key {
-            value = substr($0, index($0, "=") + 1)
-        }
-        END {
-            quote = sprintf("%c", 34)
-            apostrophe = sprintf("%c", 39)
-            first = substr(value, 1, 1)
-            last = substr(value, length(value), 1)
-            if ((first == quote && last == quote) || (first == apostrophe && last == apostrophe))
-                value = substr(value, 2, length(value) - 2)
-            printf "%s", value
-        }
-    ' "$envFile"
+need_docker() {
+  command -v docker >/dev/null 2>&1 || {
+    echo "Ошибка: Docker не установлен."
+    echo "Установите его: https://docs.docker.com/engine/install/"
+    exit 1
+  }
 }
 
-for variable in POSTGRES_OWNER_PASSWORD APP_DB_PASSWORD; do
-    configuredValue=$(readEnvValue "$variable")
-    case "$configuredValue" in
-        replace-*)
-            echo "Замените примерные значения секретов в .env." >&2
-            exit 1 ;;
-    esac
-done
-
-compose()
-{
-    docker compose --env-file "$envFile" "$@"
+need_env() {
+  if [ ! -f .env ]; then
+    echo "Файл .env не найден."
+    if [ -f .env.example ]; then
+      cp .env.example .env
+      echo "Я создал .env из .env.example — ЗАДАЙТЕ В НЁМ ПАРОЛИ и запустите снова."
+    fi
+    exit 1
+  fi
 }
 
-usage()
-{
-    echo "Использование: ./run.sh [up|down|logs|ps|backup|restore файл.dump новая_база]" >&2
+wait_db() {
+  echo "Ждём готовности базы данных..."
+  for i in $(seq 1 30); do
+    if $D compose exec -T db pg_isready -U "$DB_USER" -d "$DB_NAME" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "База не ответила за 30 секунд. Посмотрите журнал: ./run.sh logs"
+  exit 1
 }
 
-case "${1:-up}" in
-    up)
-        compose up -d
-        compose exec -T db sh -c '
-            attempt=0
-            until pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1; do
-                attempt=$((attempt + 1))
-                [ "$attempt" -lt 60 ] || exit 1
-                sleep 1
-            done
-            exec /docker-entrypoint-initdb.d/00-init.sh
-        '
-        compose ps ;;
-    down)
-        compose down ;;
-    logs)
-        compose logs -f db ;;
-    ps)
-        compose ps ;;
-    backup)
-        umask 077
-        backupDir=${BACKUP_DIR:-$HOME/CryptoMathEducator/backups}
-        mkdir -p "$backupDir"
-        temporaryBackup=$(mktemp "$backupDir/$(date +%Y%m%d-%H%M%S)-XXXXXX")
-        trap 'rm -f "$temporaryBackup"' EXIT HUP INT TERM
-        compose exec -T db sh -c \
-            'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-            > "$temporaryBackup"
-        compose exec -T db pg_restore --list - < "$temporaryBackup" >/dev/null
-        backupPath="$temporaryBackup.dump"
-        mv "$temporaryBackup" "$backupPath"
-        trap - EXIT HUP INT TERM
-        echo "Резервная копия создана: $backupPath" ;;
-    restore)
-        if [ "$#" -ne 3 ]; then
-            usage
-            exit 1
-        fi
-        backupFile=$2
-        newDatabase=$3
-        if [ ! -r "$backupFile" ]; then
-            echo "Не удаётся прочитать файл резервной копии." >&2
-            exit 1
-        fi
-        case "$newDatabase" in
-            [A-Za-z_]* ) ;;
-            * ) echo "Имя базы должно начинаться с латинской буквы или _." >&2; exit 1 ;;
-        esac
-        case "$newDatabase" in
-            *[!A-Za-z0-9_]* ) echo "В имени базы разрешены только латинские буквы, цифры и _." >&2; exit 1 ;;
-        esac
-        configuredDatabase=${POSTGRES_DB:-$(readEnvValue POSTGRES_DB)}
-        configuredDatabase=${configuredDatabase:-cryptomath_educator}
-        if [ "${#newDatabase}" -gt 63 ] || [ "$newDatabase" = "$configuredDatabase" ]; then
-            echo "Укажите новое имя базы длиной не более 63 символов." >&2
-            exit 1
-        fi
-        compose exec -T db pg_restore --list - < "$backupFile" >/dev/null
-        existingDatabase=$(compose exec -T db psql -At -U cryptomath_owner -d "$configuredDatabase" \
-            -c "SELECT 1 FROM pg_database WHERE datname = '$newDatabase'")
-        if [ "$existingDatabase" = "1" ]; then
-            echo "База с таким именем уже существует; восстановление остановлено." >&2
-            exit 1
-        fi
-        compose exec -T db createdb -U cryptomath_owner --encoding=UTF8 \
-            --template=template0 "$newDatabase"
-        compose exec -T db pg_restore --single-transaction --no-owner --no-acl \
-            -U cryptomath_owner -d "$newDatabase" - < "$backupFile"
-        compose exec -T db psql --set=ON_ERROR_STOP=1 -U cryptomath_owner \
-            -d "$newDatabase" -f /db/schema.sql
-        compose exec -T db psql --set=ON_ERROR_STOP=1 -U cryptomath_owner \
-            -d "$newDatabase" <<SQL
-GRANT CONNECT ON DATABASE "$newDatabase" TO cryptomath_app;
-GRANT USAGE ON SCHEMA public TO cryptomath_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO cryptomath_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO cryptomath_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE cryptomath_owner IN SCHEMA public
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO cryptomath_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE cryptomath_owner IN SCHEMA public
-    GRANT USAGE, SELECT ON SEQUENCES TO cryptomath_app;
-SQL
-        echo "Данные восстановлены в новую базу: $newDatabase"
-        echo "Чтобы переключить приложение, задайте POSTGRES_DB=$newDatabase в .env и запустите ./run.sh up." ;;
-    *)
-        usage
-        exit 1 ;;
+case "$1" in
+  up)
+    need_docker
+    need_env
+    $D compose up -d
+    wait_db
+    # Если таблиц нет (том был создан без схемы) — применяем schema.sql
+    if ! $D compose exec -T db psql -U "$DB_USER" -d "$DB_NAME" -c "\dt" 2>/dev/null | grep -q app_user; then
+      if [ -f schema.sql ]; then
+        echo "Таблицы не найдены — применяю schema.sql..."
+        $D compose cp schema.sql db:/tmp/schema.sql
+        $D compose exec -T db psql -U "$DB_USER" -d "$DB_NAME" -f /tmp/schema.sql
+      else
+        echo "ВНИМАНИЕ: schema.sql не найден рядом — база запущена без таблиц!"
+      fi
+    fi
+    echo "Готово: база данных запущена и доступна на порту 5432."
+    echo "Не забудьте: первым зарегистрируйте аккаунт преподавателя."
+    ;;
+
+  down)
+    $D compose down
+    echo "База остановлена. Данные сохранены."
+    ;;
+
+  status)
+    $D compose ps
+    $D compose exec -T db psql -U "$DB_USER" -d "$DB_NAME" -c "\dt"
+    ;;
+
+  backup)
+    need_docker
+    F="backup-$(date +%F-%H%M).sql"
+    $D compose exec -T db pg_dump -U "$DB_USER" "$DB_NAME" > "$F"
+    echo "Резервная копия сохранена: $F"
+    ;;
+
+  restore)
+    need_docker
+    [ -n "$2" ] || { echo "Укажите файл: ./run.sh restore backup-ГГГГ-ММ-ДД-ЧЧММ.sql"; exit 1; }
+    [ -f "$2" ] || { echo "Файл $2 не найден"; exit 1; }
+    $D compose exec -T db psql -U "$DB_USER" -d "$DB_NAME" < "$2"
+    echo "Восстановление из $2 выполнено."
+    ;;
+
+  logs)
+    $D compose logs db --tail 50
+    ;;
+
+  *)
+    echo "Использование: ./run.sh up | down | status | backup | restore <файл.sql> | logs"
+    ;;
 esac

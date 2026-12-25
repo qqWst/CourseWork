@@ -125,7 +125,9 @@ bool removePasswordFile(QString &error) {
     return true;
 }
 
-bool hasNewline(const QString &text) return text.contains('\n') || text.contains('\r');
+bool hasNewline(const QString &text){
+    return text.contains('\n') || text.contains('\r');
+}
 
 ConnectionSettings ConnectionSettingsStore::load() {
 
@@ -148,7 +150,7 @@ ConnectionSettings ConnectionSettingsStore::load() {
                         : store.value(QString("database/port"), 5432).toInt();
 
     settings.password = qEnvironmentVariable("PGPASSWORD");
-    settings.teacherSetupToken = teacherSetupToken();
+    settings.teacherSetupToken = ConnectionSettingsStore::teacherSetupToken();
     settings.rememberPassword = store.value(QString("database/rememberPassword"), true).toBool();
     return settings;
 }
