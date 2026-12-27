@@ -24,6 +24,7 @@ private:
     void importPdfLesson();
     void exportPdfLesson();
     void editLesson();
+    void deleteLesson();
 
     QString choosePdfFile(const QString &title, const QString &defaultName, bool forSaving);
     bool exportPdf(const LessonRecord &lesson, const QString &path, QString &error);
@@ -37,4 +38,5 @@ private:
     QLabel *mFeedback = nullptr;
     QPushButton *mImportButton = nullptr;
     QPushButton *mExportButton = nullptr;
+    QPushButton *mDeleteButton = nullptr;
 };

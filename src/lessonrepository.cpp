@@ -26,7 +26,6 @@ struct BuiltInLesson {
     const char *resource;
 };
 
-// встроенные лекции хранятся в ресурсах сразу в HTML
 const BuiltInLesson builtInLessons[] = {
     {"algebra", "Алгебраические структуры", ":/lectures/algebra.html"},
     {"modular-arithmetic", "Сравнения по модулю", ":/lectures/modular_arithmetic.html"},
@@ -117,6 +116,7 @@ vector<LessonRecord> LessonRepository::list( QString &error) const {
         lesson.id = query.value(0).toLongLong();
         lesson.title = query.value(1).toString();
         lesson.html = query.value(2).toString();
+        lesson.builtIn = query.value(3).toBool();
         result.push_back(std::move(lesson));
     }
 
@@ -187,6 +187,26 @@ QString LessonRepository::updateLesson(qint64 lessonId, const QString &title,
     }
     if (query.numRowsAffected() != 1) {
         return QString("Лекция не найдена или редактирование недоступно.");
+    }
+    return QString();
+}
+
+QString LessonRepository::removeLesson(qint64 lessonId, qint64 teacherId) const {
+    if (teacherId <= 0) {
+        return QString("Удаление лекций доступно только преподавателю.");
+    }
+    if (lessonId <= 0) {
+        return QString("Лекция не выбрана.");
+    }
+
+    QSqlQuery query(Database::instance().connection());
+    QString error;
+    if (!runLessonQuery(query, SqlQueryLoader::load(QString("delete_lesson")),
+                        {lessonId, teacherId}, error)) {
+        return error;
+    }
+    if (query.numRowsAffected() != 1) {
+        return QString("Эту лекцию удалить нельзя: она встроенная или уже удалена.");
     }
     return QString();
 }

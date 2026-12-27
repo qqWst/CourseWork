@@ -4,6 +4,7 @@
 #  include <QPdfDocument>
 #endif
 
+#include <QAction>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -36,7 +37,6 @@ namespace {
 
 constexpr qsizetype maximumLectureBytes = 1024 * 1024;
 
-// Есть ли чем извлекать текст из PDF: Qt PDF либо внешняя утилита poppler-utils.
 bool pdfImportAvailable()
 {
 #ifdef CRYPTOMATH_HAS_PDF
@@ -122,13 +122,8 @@ QString textFromPdf(const QString &path, QString &error) {
         error = QString(
             "Импорт PDF недоступен: сборка выполнена без модуля Qt PDF, "
             "а утилита pdftotext не найдена.\n\n"
-            "Вариант 1: установите модуль Qt PDF — Qt Online Installer → "
-            "MaintenanceTool → Add or remove components → ваша версия Qt → "
-            "Additional Libraries → Qt PDF, затем удалите каталог сборки и "
-            "переконфигурируйте проект.\n"
-            "Вариант 2: установите poppler-utils (Linux: sudo apt install "
-            "poppler-utils; Windows: сборка poppler) — утилита pdftotext должна "
-            "быть в PATH.");
+            "Вариант 1: установите модуль Qt PDF (MaintenanceTool → Additional Libraries).\n"
+            "Вариант 2: установите poppler-utils (sudo apt install poppler-utils).");
         return QString();
     }
 
@@ -170,14 +165,21 @@ TheoryPage::TheoryPage(User user, QWidget *parent)
 
     const bool isTeacher = mUser.role == UserRole::Teacher;
 
+    mDeleteButton = new QPushButton(QString("Удалить лекцию"), this);
+    mDeleteButton->setObjectName(QString("primaryButton"));
     mImportButton = new QPushButton(QString("Импортировать PDF…"), this);
     mImportButton->setObjectName(QString("primaryButton"));
     mExportButton = new QPushButton(QString("Экспортировать PDF…"), this);
     mExportButton->setObjectName(QString("primaryButton"));
 
+    mDeleteButton->setVisible(isTeacher);
     mImportButton->setVisible(isTeacher);
     mExportButton->setVisible(isTeacher);
+    mDeleteButton->setEnabled(false);
     mExportButton->setEnabled(false);
+    mDeleteButton->setToolTip(QString(
+        "Удалить можно только импортированные лекции. Встроенные лекции "
+        "восстанавливаются из ресурсов при каждом запуске."));
 
     mImportButton->setToolTip(pdfImportAvailable()
         ? QString("Текст из PDF будет извлечён в новую лекцию, "
@@ -188,6 +190,7 @@ TheoryPage::TheoryPage(User user, QWidget *parent)
     toolbar->addWidget(mFeedback, 1);
     toolbar->addWidget(mImportButton);
     toolbar->addWidget(mExportButton);
+    toolbar->addWidget(mDeleteButton);
     root->addLayout(toolbar);
 
     auto *splitter = new QSplitter(this);
@@ -205,12 +208,18 @@ TheoryPage::TheoryPage(User user, QWidget *parent)
     connect(mTopics, &QListWidget::currentRowChanged,
             this, [this](int row) {
                 loadTopic(row);
-                mExportButton->setEnabled(mUser.role == UserRole::Teacher && row >= 0);
+                const bool teacher = mUser.role == UserRole::Teacher;
+                const bool valid = row >= 0 && row < static_cast<int>(mLessons.size());
+                mExportButton->setEnabled(teacher && valid);
+                mDeleteButton->setEnabled(teacher && valid && !mLessons.at(
+                    static_cast<size_t>(row)).builtIn);
             });
     connect(mImportButton, &QPushButton::clicked,
             this, [this] { importPdfLesson(); });
     connect(mExportButton, &QPushButton::clicked,
             this, [this] { exportPdfLesson(); });
+    connect(mDeleteButton, &QPushButton::clicked,
+            this, [this] { deleteLesson(); });
 
     connect(mTopics, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *) {
         if (mUser.role == UserRole::Teacher) {
@@ -228,10 +237,18 @@ TheoryPage::TheoryPage(User user, QWidget *parent)
                     return;
                 }
                 mTopics->setCurrentItem(item);
+
+                const int row = mTopics->row(item);
+                const bool builtIn = row < 0 || row >= static_cast<int>(mLessons.size())
+                    || mLessons.at(static_cast<size_t>(row)).builtIn;
+
                 QMenu menu(this);
                 menu.addAction(QString("Редактировать лекцию…"), this, [this] { editLesson(); });
                 menu.addAction(QString("Экспортировать в PDF…"), this,
                                [this] { exportPdfLesson(); });
+                QAction *removeAction = menu.addAction(
+                    QString("Удалить лекцию…"), this, [this] { deleteLesson(); });
+                removeAction->setEnabled(!builtIn);
                 menu.exec(mTopics->viewport()->mapToGlobal(point));
             });
 
@@ -246,6 +263,7 @@ void TheoryPage::refresh() {
         mLessons.clear();
         mBrowser->clear();
         mExportButton->setEnabled(false);
+        mDeleteButton->setEnabled(false);
     };
     QString error;
     if (!mRepository.ensureBuiltInLessons(error)) {
@@ -271,6 +289,7 @@ void TheoryPage::refresh() {
         mBrowser->clear();
         mExportButton->setEnabled(false);
     }
+    mDeleteButton->setEnabled(false);
 }
 
 void TheoryPage::loadTopic(int row)
@@ -423,6 +442,49 @@ void TheoryPage::editLesson()
     }
     QMessageBox::information(this, QString("Редактирование лекции"),
                              QString("Изменения сохранены и доступны учебной группе."));
+}
+
+void TheoryPage::deleteLesson()
+{
+    if (mUser.role != UserRole::Teacher) {
+        return;
+    }
+    const int row = mTopics->currentRow();
+    if (row < 0 || row >= static_cast<int>(mLessons.size())) {
+        QMessageBox::information(this, QString("Удаление лекции"),
+                                 QString("Сначала выберите лекцию."));
+        return;
+    }
+
+    const LessonRecord lesson = mLessons.at(static_cast<size_t>(row));
+    if (lesson.builtIn) {
+        QMessageBox::information(
+            this, QString("Удаление лекции"),
+            QString("Встроенную лекцию «%1» удалить нельзя: она восстанавливается "
+                    "из ресурсов при каждом запуске.\n"
+                    "Её текст можно изменить в редакторе — двойной клик по названию.")
+                .arg(lesson.title));
+        return;
+    }
+
+    const auto answer = QMessageBox::question(
+        this, QString("Удаление лекции"),
+        QString("Удалить лекцию «%1»?\n\nДействие необратимо: текст будет удалён "
+                "из базы данных и станет недоступен учебной группе.").arg(lesson.title),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (answer != QMessageBox::Yes) {
+        return;
+    }
+
+    const QString error = mRepository.removeLesson(lesson.id, mUser.id);
+    if (!error.isEmpty()) {
+        QMessageBox::warning(this, QString("Удаление лекции"), error);
+        return;
+    }
+
+    refresh();
+    QMessageBox::information(this, QString("Удаление лекции"),
+                             QString("Лекция «%1» удалена.").arg(lesson.title));
 }
 
 QString TheoryPage::choosePdfFile(const QString &title, const QString &defaultName,

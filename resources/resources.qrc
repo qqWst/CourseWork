@@ -14,6 +14,7 @@
         <file alias="queries/list_lessons.sql">queries/list_lessons.sql</file>
         <file alias="queries/insert_imported_lesson.sql">queries/insert_imported_lesson.sql</file>
         <file alias="queries/update_lesson.sql">queries/update_lesson.sql</file>
+        <file alias="queries/delete_lesson.sql">queries/delete_lesson.sql</file>
         <file alias="queries/insert_built_in_test.sql">queries/insert_built_in_test.sql</file>
         <file alias="queries/insert_teacher_test.sql">queries/insert_teacher_test.sql</file>
         <file alias="queries/insert_variant.sql">queries/insert_variant.sql</file>

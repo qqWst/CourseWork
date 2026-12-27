@@ -20,13 +20,24 @@ jobs:
             libgl1-mesa-dev libglu1-mesa-dev libxkbcommon-dev \
             qt6-base-dev libqt6sql6-psql libpq-dev python3-pip
           pip3 install aqtinstall
-          aqt install-qt linux desktop 6.8.3 linux_gcc_64 -m qtpdf -O $HOME/Qt
+          # без -m qtpdf: релизный бинарник не зависит от libQt6Pdf.so.6
+          aqt install-qt linux desktop 6.8.3 linux_gcc_64 -O $HOME/Qt
 
       - name: Сборка
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_PREFIX_PATH=$HOME/Qt/6.8.3/gcc_64
           cmake --build build
+
+      - name: Проверка зависимостей
+        run: |
+          echo "--- лог конфигурации о Qt PDF ---"
+          grep -i "pdf" build/CMakeCache.txt || true
+          if readelf -d build/CryptoMathEducator | grep -qi "libQt6Pdf"; then
+            echo "::error::Бинарник слинкован с Qt PDF — архив не запустится без модуля"
+            exit 1
+          fi
+          ldd build/CryptoMathEducator | grep "not found" && exit 1 || true
 
       - name: Автотесты
         run: ctest --test-dir build --output-on-failure
