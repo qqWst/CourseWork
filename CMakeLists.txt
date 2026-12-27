@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
-# AUTORCC превращает XML из resources/resources.qrc (Markdown-лекции и SQL-запросы)
+# AUTORCC превращает XML из resources/resources.qrc (HTML-лекции и SQL-запросы)
 # в вшитые в исполняемый файл ресурсы, которые C++ открывает как ":/lectures/...".
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC OFF)
@@ -17,7 +17,6 @@ else()
 endif()
 
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core Widgets Sql)
-# Qt PDF нужен только для импорта лекций из PDF; без него сборка остаётся рабочей.
 find_package(Qt6 6.6 QUIET COMPONENTS Pdf)
 
 add_library(CryptoMathCore STATIC
@@ -48,7 +47,7 @@ add_executable(CryptoMathEducator
     src/pages/theorypage.cpp
     src/pages/assessmentpage.cpp
     src/lessoneditordialog.cpp
-    src/sqlqueryloader.cpp 
+    src/sqlqueryloader.cpp
     include/database.h
     include/connectionsettings.h
     include/connectiondialog.h
@@ -66,7 +65,7 @@ add_executable(CryptoMathEducator
     include/pages/practicepage.h
     include/pages/theorypage.h
     include/pages/assessmentpage.h
-    include/sqlqueryloader.h 
+    include/sqlqueryloader.h
     include/lessoneditordialog.h
     resources/resources.qrc
 )
@@ -78,10 +77,20 @@ target_link_libraries(CryptoMathEducator PRIVATE
     Qt6::Sql
 )
 
-# Импорт лекций из PDF включается только если в Qt есть модуль Qt PDF.
+# Импорт лекций из PDF: полный путь через Qt PDF, если модуль установлен.
 if(TARGET Qt6::Pdf)
     target_link_libraries(CryptoMathEducator PRIVATE Qt6::Pdf)
     target_compile_definitions(CryptoMathEducator PRIVATE CRYPTOMATH_HAS_PDF=1)
+    message(STATUS "Qt PDF найден — импорт лекций из PDF работает через QPdfDocument.")
+else()
+    message(WARNING
+        "Qt PDF не найден: импорт лекций из PDF будет работать только через утилиту "
+        "pdftotext (пакет poppler-utils).\n"
+        "Как включить Qt PDF: Linux - установить пакет qt6-pdf-dev; "
+        "Qt Online Installer - MaintenanceTool -> Add or remove components -> "
+        "<версия Qt> -> Additional Libraries -> Qt PDF.\n"
+        "После установки удалите CMakeCache.txt (или каталог сборки), иначе CMake "
+        "запомнит, что модуль не найден.")
 endif()
 
 install(TARGETS CryptoMathEducator RUNTIME DESTINATION bin)

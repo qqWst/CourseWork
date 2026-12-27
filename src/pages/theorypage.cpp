@@ -11,6 +11,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
+#include <QListWidgetItem>
 #include <QMarginsF>
 #include <QMenu>
 #include <QMessageBox>
@@ -18,8 +19,10 @@
 #include <QPageSize>
 #include <QPdfWriter>
 #include <QPoint>
+#include <QProcess>
 #include <QPushButton>
 #include <QSplitter>
+#include <QStandardPaths>
 #include <QStringList>
 #include <QTextBrowser>
 #include <QTextDocument>
@@ -32,6 +35,16 @@ using namespace std;
 namespace {
 
 constexpr qsizetype maximumLectureBytes = 1024 * 1024;
+
+// Есть ли чем извлекать текст из PDF: Qt PDF либо внешняя утилита poppler-utils.
+bool pdfImportAvailable()
+{
+#ifdef CRYPTOMATH_HAS_PDF
+    return true;
+#else
+    return !QStandardPaths::findExecutable(QString("pdftotext")).isEmpty();
+#endif
+}
 
 QString suggestedPdfFileName(const QString &title) {
     QString name = title.trimmed();
@@ -88,9 +101,10 @@ QString htmlFromPdfText(const QString &title, const QString &text) {
     return html;
 }
 
-#ifdef CRYPTOMATH_HAS_PDF
 QString textFromPdf(const QString &path, QString &error) {
     error.clear();
+
+#ifdef CRYPTOMATH_HAS_PDF
     QPdfDocument document;
     if (document.load(path) != QPdfDocument::Error::None) {
         error = QString("Не удалось прочитать PDF: файл повреждён, защищён паролем "
@@ -103,8 +117,42 @@ QString textFromPdf(const QString &path, QString &error) {
         text += QLatin1Char('\n');
     }
     return text;
-}
+#else
+    if (!pdfImportAvailable()) {
+        error = QString(
+            "Импорт PDF недоступен: сборка выполнена без модуля Qt PDF, "
+            "а утилита pdftotext не найдена.\n\n"
+            "Вариант 1: установите модуль Qt PDF — Qt Online Installer → "
+            "MaintenanceTool → Add or remove components → ваша версия Qt → "
+            "Additional Libraries → Qt PDF, затем удалите каталог сборки и "
+            "переконфигурируйте проект.\n"
+            "Вариант 2: установите poppler-utils (Linux: sudo apt install "
+            "poppler-utils; Windows: сборка poppler) — утилита pdftotext должна "
+            "быть в PATH.");
+        return QString();
+    }
+
+    QProcess process;
+    process.start(QString("pdftotext"), {QString("-layout"), path, QString("-")});
+    if (!process.waitForStarted(5000)) {
+        error = QString("Не удалось запустить pdftotext: %1").arg(process.errorString());
+        return QString();
+    }
+    if (!process.waitForFinished(60000)) {
+        process.kill();
+        error = QString("pdftotext не успел обработать файл за 60 секунд.");
+        return QString();
+    }
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        error = QString::fromLocal8Bit(process.readAllStandardError()).trimmed();
+        if (error.isEmpty()) {
+            error = QString("pdftotext не смог прочитать файл.");
+        }
+        return QString();
+    }
+    return QString::fromUtf8(process.readAllStandardOutput());
 #endif
+}
 
 }  // namespace
 
@@ -130,11 +178,12 @@ TheoryPage::TheoryPage(User user, QWidget *parent)
     mImportButton->setVisible(isTeacher);
     mExportButton->setVisible(isTeacher);
     mExportButton->setEnabled(false);
-#ifndef CRYPTOMATH_HAS_PDF
-    mImportButton->setEnabled(false);
-    mImportButton->setToolTip(
-        QString("Сборка выполнена без модуля Qt PDF — импорт PDF недоступен."));
-#endif
+
+    mImportButton->setToolTip(pdfImportAvailable()
+        ? QString("Текст из PDF будет извлечён в новую лекцию, "
+                  "форматирование можно поправить в редакторе.")
+        : QString("Модуль Qt PDF не подключён и pdftotext не найден — "
+                  "подробности появятся при нажатии."));
 
     toolbar->addWidget(mFeedback, 1);
     toolbar->addWidget(mImportButton);
@@ -143,7 +192,8 @@ TheoryPage::TheoryPage(User user, QWidget *parent)
 
     auto *splitter = new QSplitter(this);
     mTopics = new QListWidget(splitter);
-    mTopics->setMinimumWidth(235);
+    mTopics->setMinimumWidth(280);
+    mTopics->setWordWrap(false);
     mBrowser = new QTextBrowser(splitter);
     mBrowser->setOpenExternalLinks(false);
     splitter->addWidget(mTopics);
@@ -162,7 +212,6 @@ TheoryPage::TheoryPage(User user, QWidget *parent)
     connect(mExportButton, &QPushButton::clicked,
             this, [this] { exportPdfLesson(); });
 
-    // Редактор лекции: двойной клик или контекстное меню (только преподаватель)
     connect(mTopics, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *) {
         if (mUser.role == UserRole::Teacher) {
             editLesson();
@@ -224,7 +273,8 @@ void TheoryPage::refresh() {
     }
 }
 
-void TheoryPage::loadTopic(int row) {
+void TheoryPage::loadTopic(int row)
+{
     if (row < 0 || row >= static_cast<int>(mLessons.size())) {
         mBrowser->clear();
         return;
@@ -232,17 +282,12 @@ void TheoryPage::loadTopic(int row) {
     mBrowser->setHtml(mLessons.at(static_cast<size_t>(row)).html);
 }
 
-void TheoryPage::importPdfLesson() {
+void TheoryPage::importPdfLesson()
+{
     if (mUser.role != UserRole::Teacher) {
         return;
     }
-#ifndef CRYPTOMATH_HAS_PDF
-    QMessageBox::information(
-        this, QString("Импорт PDF"),
-        QString("Эта сборка выполнена без модуля Qt PDF, поэтому импорт PDF недоступен.\n"
-                "Установите компонент Qt PDF (CMake: Qt6::Pdf)."));
-    return;
-#else
+
     const QString path = choosePdfFile(QString("Импорт лекции из PDF"), QString(), false);
     if (path.isEmpty()) {
         return;
@@ -287,10 +332,10 @@ void TheoryPage::importPdfLesson() {
         this, QString("Импорт PDF"),
         QString("Текст лекции извлечён из PDF и добавлен в библиотеку. "
                 "Форматирование можно поправить в редакторе (двойной клик по лекции)."));
-#endif
 }
 
-void TheoryPage::exportPdfLesson() {
+void TheoryPage::exportPdfLesson()
+{
     if (mUser.role != UserRole::Teacher) {
         return;
     }
@@ -343,7 +388,8 @@ bool TheoryPage::exportPdf(const LessonRecord &lesson, const QString &path, QStr
     return true;
 }
 
-void TheoryPage::editLesson() {
+void TheoryPage::editLesson()
+{
     if (mUser.role != UserRole::Teacher) {
         return;
     }
