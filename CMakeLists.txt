@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.21)
-project(CryptoMathEducator VERSION 2.0.0 LANGUAGES CXX)
+project(CryptoMathEducator VERSION 2.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
-# AUTORCC превращает XML из resources/resources.qrc (пять Markdown-лекций)
+# AUTORCC превращает XML из resources/resources.qrc (Markdown-лекции и SQL-запросы)
 # в вшитые в исполняемый файл ресурсы, которые C++ открывает как ":/lectures/...".
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC OFF)
@@ -17,12 +17,16 @@ else()
 endif()
 
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core Widgets Sql)
+# Qt PDF нужен только для импорта лекций из PDF; без него сборка остаётся рабочей.
+find_package(Qt6 6.6 QUIET COMPONENTS Pdf)
 
 add_library(CryptoMathCore STATIC
     src/cryptomath.cpp
     src/exercise.cpp
+    src/exercisesupport.cpp
     include/cryptomath.h
     include/exercise.h
+    include/exercisesupport.h
 )
 target_include_directories(CryptoMathCore PUBLIC include)
 target_compile_features(CryptoMathCore PUBLIC cxx_std_17)
@@ -43,7 +47,7 @@ add_executable(CryptoMathEducator
     src/pages/practicepage.cpp
     src/pages/theorypage.cpp
     src/pages/assessmentpage.cpp
-    src/sqlqueryloader.cpp
+    src/lessoneditordialog.cpp
     include/database.h
     include/connectionsettings.h
     include/connectiondialog.h
@@ -61,7 +65,7 @@ add_executable(CryptoMathEducator
     include/pages/practicepage.h
     include/pages/theorypage.h
     include/pages/assessmentpage.h
-    include/sqlqueryloader.h
+    include/lessoneditordialog.h
     resources/resources.qrc
 )
 target_include_directories(CryptoMathEducator PRIVATE include)
@@ -71,6 +75,12 @@ target_link_libraries(CryptoMathEducator PRIVATE
     Qt6::Widgets
     Qt6::Sql
 )
+
+# Импорт лекций из PDF включается только если в Qt есть модуль Qt PDF.
+if(TARGET Qt6::Pdf)
+    target_link_libraries(CryptoMathEducator PRIVATE Qt6::Pdf)
+    target_compile_definitions(CryptoMathEducator PRIVATE CRYPTOMATH_HAS_PDF=1)
+endif()
 
 install(TARGETS CryptoMathEducator RUNTIME DESTINATION bin)
 

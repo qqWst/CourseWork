@@ -242,6 +242,21 @@ public:
         return result;
     }
 
+    vector<string> solutionSteps(const ExerciseData &data) const override {
+        vector<string> steps;
+        string error;
+        if (!validateData(data, error)) {
+            steps.push_back(error);
+            return steps;
+        }
+        CryptoMath::Solution solution;
+        if (!CryptoMath::solve(inputFor(mAlgorithm, data), solution, error)) {
+            steps.push_back(error);
+            return steps;
+        }
+        return solution.steps;
+    }
+
 private:
     CryptoMath::Algorithm mAlgorithm;
 };
@@ -262,11 +277,20 @@ bool parseCoefficients(const string &text, vector<int64_t> &coefficients) {
 }
 
 
-bool evaluateContinuedFraction(const vector<int64_t> &coefficients, int64_t &numerator, int64_t &denominator) {
+bool evaluateContinuedFraction(const vector<int64_t> &coefficients, int64_t &numerator,
+                               int64_t &denominator, vector<string> *steps = nullptr) {
     int64_t previousNumerator = 1;
     int64_t currentNumerator = coefficients.front();
     int64_t previousDenominator = 0;
     int64_t currentDenominator = 1;
+
+    // Шаги пишутся по ходу того же самого прохода, второй копии алгоритма нет.
+    if (steps) {
+        steps->clear();
+        steps->push_back("Шаг 1: a0 = " + to_string(coefficients.front()) +
+                         " → подходящая дробь " + to_string(currentNumerator) + "/" +
+                         to_string(currentDenominator) + ".");
+    }
 
     for (size_t index = 1; index < coefficients.size(); ++index) {
         const int64_t nextNumerator = coefficients[index] * currentNumerator + previousNumerator;
@@ -275,9 +299,18 @@ bool evaluateContinuedFraction(const vector<int64_t> &coefficients, int64_t &num
         currentNumerator = nextNumerator;
         previousDenominator = currentDenominator;
         currentDenominator = nextDenominator;
+        if (steps) {
+            steps->push_back("Шаг " + to_string(index + 1) + ": a" + to_string(index) + " = " +
+                             to_string(coefficients[index]) + " → подходящая дробь " +
+                             to_string(currentNumerator) + "/" + to_string(currentDenominator) + ".");
+        }
     }
     numerator = currentNumerator;
     denominator = currentDenominator;
+    if (steps) {
+        steps->push_back("Итог: значение цепной дроби равно " + to_string(numerator) + "/" +
+                         to_string(denominator) + " (дробь несократима).");
+    }
     return denominator > 0;
 }
 
@@ -410,6 +443,23 @@ public:
         result.valid = true;
         result.correct = submittedNumerator * expectedDenominator == expectedNumerator * submittedDenominator;
         result.message = result.correct ? "Верно." : "Ответ неверен."; return result;
+    }
+
+    vector<string> solutionSteps(const ExerciseData &data) const override {
+        vector<string> steps;
+        string error;
+        if (!validateData(data, error)) {
+            steps.push_back(error);
+            return steps;
+        }
+        vector<int64_t> coefficients;
+        parseCoefficients(data.at("coefficients"), coefficients);
+        int64_t numerator = 0;
+        int64_t denominator = 1;
+        if (!evaluateContinuedFraction(coefficients, numerator, denominator, &steps)) {
+            return {"Не удалось вычислить цепную дробь."};
+        }
+        return steps;
     }
 };
 

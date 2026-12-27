@@ -30,11 +30,20 @@ struct ExerciseCheck {
     string message;
 };
 
+enum class ExerciseKind : int {
+    Euclid,
+    ModularInverse,
+    ModularPower,
+    EulerTotient,
+    ContinuedFraction
+};
+
 class ExerciseStrategy {
 public:
     virtual ~ExerciseStrategy() = default;
     virtual string id() const = 0;
     virtual string label() const = 0;
+    virtual ExerciseKind kind() const = 0;
     virtual vector<ExerciseField> fields() const = 0;
     virtual bool buildData(const map<string, string> &values,
                            ExerciseData &data, string &error) const = 0;
@@ -42,6 +51,11 @@ public:
     virtual string statement(const ExerciseData &data) const = 0;
     virtual ExerciseData generate(int difficulty, uint32_t seed) const = 0;
     virtual ExerciseCheck check(const ExerciseData &data, const string &answer) const = 0;
+
+    virtual vector<string> solutionSteps(const ExerciseData &data) const {
+        (void)data;
+        return {};
+    }
 };
 
 class ExerciseRegistry {

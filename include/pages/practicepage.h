@@ -7,14 +7,18 @@
 
 using namespace std;
 
+class QComboBox;
+class QGroupBox;
 class QLabel;
 class QFormLayout;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
-class QSpinBox;
+class QTextBrowser;
 
 class ExerciseStrategy;
+
+enum class ExerciseKind : int;
 
 class PracticePage : public QWidget {
 public:
@@ -25,9 +29,14 @@ private:
     void generateRandomProblem();
     void checkAnswer();
     void updateStatement();
-    bool readProblem(map<string, string> &values,
-                     map<string, string> &data,
-                     QString &error) const;
+    void updateSolution();
+    void updateDifficultyHint();
+    void populateDifficultyLevels();
+    void syncDifficultyWithInput();
+    void setSolutionVisible(bool visible);
+    bool readProblem(map<string, string> &values
+                    , map<string, string> &data
+                    , QString &error) const;
 
     const ExerciseStrategy *mStrategy = nullptr;
     QListWidget *mTypes = nullptr;
@@ -36,9 +45,16 @@ private:
     QLabel *mTitle = nullptr;
     QLabel *mStatement = nullptr;
     QLabel *mFeedback = nullptr;
+    QLabel *mDifficultyHint = nullptr;
     QLineEdit *mAnswer = nullptr;
     QPushButton *mRandomButton = nullptr;
     QPushButton *mCheckButton = nullptr;
-    QSpinBox *mDifficulty = nullptr;
+    QPushButton *mSolutionButton = nullptr;
+    QComboBox *mDifficulty = nullptr;
+    QGroupBox *mSolutionBox = nullptr;
+    QTextBrowser *mSolutionView = nullptr;
+    ExerciseKind mKind{};
+    int mLevel = 3;
+    bool mLevelDetected = false;
     map<string, QLineEdit *> mFields;
 };

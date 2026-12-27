@@ -1,23 +1,32 @@
 #include "pages/practicepage.h"
 
 #include "exercise.h"
+#include "exercisesupport.h"
 
+#include <QAbstractItemView>
+#include <QComboBox>
+#include <QFont>
 #include <QFormLayout>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLayoutItem>
 #include <QLineEdit>
 #include <QListWidget>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QRandomGenerator>
-#include <QSpinBox>
+#include <QSignalBlocker>
+#include <QStringList>
 #include <QStyle>
+#include <QTextBrowser>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <cstddef>
 
 using namespace std;
+
+namespace {
 
 void setFeedbackStyle(QLabel *label, const QString &objectName)
 {
@@ -32,12 +41,44 @@ void clearFeedback(QLabel *label)
     label->clear();
 }
 
+constexpr int maximumLevel = 5;
+
+}  // namespace
+
 PracticePage::PracticePage(QWidget *parent)
-    : QWidget(parent)
-{
-    auto *root = new QHBoxLayout(this);
+    : QWidget(parent) {
+    auto *root = new QVBoxLayout(this);
     root->setContentsMargins(16, 16, 16, 16);
     root->setSpacing(12);
+
+    auto *difficultyRow = new QHBoxLayout;
+    difficultyRow->setSpacing(10);
+    auto *difficultyLabel = new QLabel(QString("Сложность:"), this);
+    QFont difficultyFont = difficultyLabel->font();
+    difficultyFont.setBold(true);
+    difficultyLabel->setFont(difficultyFont);
+
+    mDifficulty = new QComboBox(this);
+    mDifficulty->setMinimumWidth(360);
+    mDifficulty->setMinimumContentsLength(24);
+    mDifficulty->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    mDifficulty->view()->setMinimumWidth(430);
+    mDifficulty->setToolTip(QString(
+        "Уровень 1 — самые простые числа, уровень 5 — самые большие.\n"
+        "Диапазоны зависят от типа задания и указаны рядом с названием уровня.\n"
+        "При ручном вводе чисел уровень подставляется автоматически."));
+
+    mDifficultyHint = new QLabel(this);
+    mDifficultyHint->setObjectName(QString("hint"));
+    mDifficultyHint->setWordWrap(true);
+
+    difficultyRow->addWidget(difficultyLabel);
+    difficultyRow->addWidget(mDifficulty);
+    difficultyRow->addWidget(mDifficultyHint, 1);
+    root->addLayout(difficultyRow);
+
+    auto *body = new QHBoxLayout;
+    body->setSpacing(12);
 
     mTypes = new QListWidget(this);
     mTypes->setObjectName(QString("navigation"));
@@ -46,7 +87,7 @@ PracticePage::PracticePage(QWidget *parent)
     for (const ExerciseStrategy *strategy : strategies) {
         mTypes->addItem(QString::fromUtf8(strategy->label().c_str()));
     }
-    root->addWidget(mTypes);
+    body->addWidget(mTypes);
 
     auto *content = new QVBoxLayout;
     content->setSpacing(12);
@@ -63,27 +104,6 @@ PracticePage::PracticePage(QWidget *parent)
     mFormLayout->setContentsMargins(0, 0, 0, 0);
     mFormLayout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     content->addWidget(mFormHost);
-
-    auto *difficultyRow = new QHBoxLayout;
-    auto *difficultyLabel = new QLabel(QString("Сложность (1–5):"), this);
-    mDifficulty = new QSpinBox(this);
-    mDifficulty->setRange(1, 5);
-    mDifficulty->setValue(3);
-    mDifficulty->setToolTip(QString(
-        "Уровень 1: A и B до 50, показатель степени до 8, четыре коэффициента цепной дроби; "
-        "φ(N) для простого N. Уровень 5: A и B до 1 000 000, показатель до 128, "
-        "восемь коэффициентов до 13; φ(N) для составного числа с четырьмя простыми множителями."));
-    difficultyRow->addWidget(difficultyLabel);
-    difficultyRow->addWidget(mDifficulty);
-    difficultyRow->addStretch();
-    content->addLayout(difficultyRow);
-
-    auto *difficultyHint = new QLabel(
-        QString("С ростом уровня увеличиваются числа, модуль и показатель степени; "
-                       "для функции Эйлера растёт число множителей, для цепной дроби — "
-                       "длина и коэффициенты."), this);
-    difficultyHint->setWordWrap(true);
-    content->addWidget(difficultyHint);
 
     auto *answerRow = new QHBoxLayout;
     mAnswer = new QLineEdit(this);
@@ -102,8 +122,30 @@ PracticePage::PracticePage(QWidget *parent)
     clearFeedback(mFeedback);
     mFeedback->setWordWrap(true);
     content->addWidget(mFeedback);
+
+    mSolutionButton = new QPushButton(QString("Показать ход решения"), this);
+    mSolutionButton->setObjectName(QString("secondaryButton"));
+    mSolutionButton->setCheckable(true);
+    auto *solutionRow = new QHBoxLayout;
+    solutionRow->addWidget(mSolutionButton);
+    solutionRow->addStretch();
+    content->addLayout(solutionRow);
+
+    mSolutionBox = new QGroupBox(QString("Ход решения"), this);
+    auto *solutionLayout = new QVBoxLayout(mSolutionBox);
+    solutionLayout->setContentsMargins(10, 8, 10, 8);
+    mSolutionView = new QTextBrowser(mSolutionBox);
+    mSolutionView->setOpenExternalLinks(false);
+    mSolutionView->setMinimumHeight(150);
+    mSolutionView->setMaximumHeight(240);
+    solutionLayout->addWidget(mSolutionView);
+    content->addWidget(mSolutionBox);
+
     content->addStretch();
-    root->addLayout(content, 1);
+    body->addLayout(content, 1);
+    root->addLayout(body, 1);
+
+    setSolutionVisible(false);
 
     connect(mTypes, &QListWidget::currentRowChanged,
             this, [this](int row) { selectStrategy(row); });
@@ -113,8 +155,18 @@ PracticePage::PracticePage(QWidget *parent)
             [this] { checkAnswer(); });
     connect(mAnswer, &QLineEdit::returnPressed, this,
             [this] { checkAnswer(); });
-    connect(mDifficulty, qOverload<int>(&QSpinBox::valueChanged), this,
-            [this](int) { generateRandomProblem(); });
+    connect(mDifficulty, &QComboBox::currentIndexChanged, this,
+            [this](int index) {
+                const int level = mDifficulty->itemData(index).toInt();
+                if (level > 0) {
+                    mLevel = level;
+                }
+                mLevelDetected = false;
+                updateDifficultyHint();
+                generateRandomProblem();
+            });
+    connect(mSolutionButton, &QPushButton::toggled, this,
+            [this](bool checked) { setSolutionVisible(checked); });
 
     if (!strategies.empty()) {
         mTypes->setCurrentRow(0);
@@ -122,17 +174,104 @@ PracticePage::PracticePage(QWidget *parent)
     }
 }
 
-void PracticePage::selectStrategy(int row)
-{
-    const vector<const ExerciseStrategy *> strategies = ExerciseRegistry::instance().strategies();
+void PracticePage::populateDifficultyLevels() {
+    QSignalBlocker blocker(mDifficulty);
+    mDifficulty->clear();
+
+    if (!mStrategy) {
+        mDifficulty->setEnabled(false);
+        mDifficultyHint->clear();
+        return;
+    }
+
+    const vector<ExerciseLevel> levels = ExerciseSupport::levels(mKind);
+    if (levels.empty()) {
+        for (int level = 1; level <= maximumLevel; ++level) {
+            mDifficulty->addItem(QString("Уровень %1").arg(level), level);
+        }
+    } else {
+        for (size_t index = 0; index < levels.size(); ++index) {
+            const int level = static_cast<int>(index) + 1;
+            const QString title = QString::fromUtf8(levels[index].title.c_str());
+            const QString hint = QString::fromUtf8(levels[index].hint.c_str());
+            mDifficulty->addItem(QString("%1 · %2 — %3").arg(level).arg(title, hint), level);
+            mDifficulty->setItemData(mDifficulty->count() - 1, hint, Qt::UserRole + 1);
+        }
+    }
+
+    mDifficulty->setEnabled(true);
+    const int level = clamp(mLevel, 1, mDifficulty->count());
+    mDifficulty->setCurrentIndex(level - 1);
+    updateDifficultyHint();
+}
+
+void PracticePage::updateDifficultyHint() {
+    const QString hint = mDifficulty->itemData(mDifficulty->currentIndex(),
+                                               Qt::UserRole + 1).toString();
+    if (hint.isEmpty()) {
+        mDifficultyHint->setText(QString(
+            "С ростом уровня увеличиваются числа, модуль и показатель степени."));
+        return;
+    }
+    mDifficultyHint->setText(mLevelDetected
+        ? QString("Сложность определена по введённым числам: %1.").arg(hint)
+        : QString("Будут сгенерированы: %1.").arg(hint));
+}
+
+void PracticePage::setSolutionVisible(bool visible) {
+    if (mSolutionBox) {
+        mSolutionBox->setVisible(visible);
+    }
+    if (mSolutionButton) {
+        mSolutionButton->setChecked(visible);
+        mSolutionButton->setText(visible ? QString("Скрыть ход решения")
+                                         : QString("Показать ход решения"));
+    }
+}
+
+void PracticePage::syncDifficultyWithInput() {
+    if (!mStrategy || !mDifficulty->isEnabled()) {
+        return;
+    }
+    map<string, string> values;
+    ExerciseData data;
+    QString error;
+    if (!readProblem(values, data, error)) {
+        mLevelDetected = false;
+        updateDifficultyHint();
+        return;
+    }
+    const int detected = ExerciseSupport::levelFor(mKind, data);
+    if (detected <= 0) {
+        mLevelDetected = false;
+        updateDifficultyHint();
+        return;
+    }
+
+    mLevelDetected = true;
+    mLevel = detected;
+    const int index = mDifficulty->findData(detected);
+    if (index >= 0 && index != mDifficulty->currentIndex()) {
+        QSignalBlocker blocker(mDifficulty);
+        mDifficulty->setCurrentIndex(index);
+    }
+    updateDifficultyHint();
+}
+
+void PracticePage::selectStrategy(int row){
+    const vector<const ExerciseStrategy*> strategies = ExerciseRegistry::instance().strategies();
     if (row < 0 || row >= static_cast<int>(strategies.size())) {
         mStrategy = nullptr;
+        populateDifficultyLevels();
         return;
     }
     mStrategy = strategies.at(static_cast<size_t>(row));
+    mKind = mStrategy->kind();
     mTitle->setText(QString::fromUtf8(mStrategy->label().c_str()));
     clearFeedback(mFeedback);
     mAnswer->clear();
+    mLevelDetected = false;
+    setSolutionVisible(false);
     while (QLayoutItem *item = mFormLayout->takeAt(0)) {
         if (item->widget()) {
             item->widget()->deleteLater();
@@ -150,17 +289,19 @@ void PracticePage::selectStrategy(int row)
             clearFeedback(mFeedback);
             updateStatement();
         });
+        connect(edit, &QLineEdit::textEdited, this,
+                [this] { syncDifficultyWithInput(); });
     }
+    populateDifficultyLevels();
     updateStatement();
 }
 
-void PracticePage::generateRandomProblem()
-{
+void PracticePage::generateRandomProblem() {
     if (!mStrategy) {
         return;
     }
     const quint32 seed = QRandomGenerator::global()->generate();
-    const ExerciseData data = mStrategy->generate(mDifficulty->value(), seed);
+    const ExerciseData data = mStrategy->generate(mLevel, seed);
     for (const auto &entry : mFields) {
         const auto value = data.find(entry.first);
         if (value != data.end()) {
@@ -169,12 +310,14 @@ void PracticePage::generateRandomProblem()
     }
     mAnswer->clear();
     clearFeedback(mFeedback);
+    mLevelDetected = false;
+    setSolutionVisible(false);
     updateStatement();
+    updateDifficultyHint();
 }
 
 bool PracticePage::readProblem(map<string, string> &values, ExerciseData &data,
-                               QString &error) const
-{
+                               QString &error) const {
     values.clear();
     if (!mStrategy) {
         error = QString("Сначала выберите тип задания.");
@@ -192,10 +335,10 @@ bool PracticePage::readProblem(map<string, string> &values, ExerciseData &data,
     return true;
 }
 
-void PracticePage::updateStatement()
-{
+void PracticePage::updateStatement() {
     if (!mStrategy) {
         mStatement->clear();
+        updateSolution();
         return;
     }
     map<string, string> values;
@@ -203,9 +346,33 @@ void PracticePage::updateStatement()
     QString error;
     if (!readProblem(values, data, error)) {
         mStatement->setText(error);
+        updateSolution();
         return;
     }
     mStatement->setText(QString::fromUtf8(mStrategy->statement(data).c_str()));
+    updateSolution();
+}
+
+void PracticePage::updateSolution() {
+    if (!mSolutionView) {
+        return;
+    }
+    map<string, string> values;
+    ExerciseData data;
+    QString error;
+    QStringList lines;
+
+    if (mStrategy && readProblem(values, data, error)) {
+        for (const string &step : mStrategy->solutionSteps(data)) {
+            lines << QString::fromUtf8(step.c_str());
+        }
+    } else if (!error.isEmpty()) {
+        lines << error;
+    }
+    if (lines.isEmpty()) {
+        lines << QString("Для текущего условия ход решения недоступен.");
+    }
+    mSolutionView->setPlainText(lines.join(QLatin1Char('\n')));
 }
 
 void PracticePage::checkAnswer() {
@@ -222,4 +389,7 @@ void PracticePage::checkAnswer() {
                                   ? QString("successLabel")
                                   : QString("warningLabel"));
     mFeedback->setText(QString::fromUtf8(result.message.c_str()));
+    if (result.valid && result.correct) {
+        setSolutionVisible(true);
+    }
 }
