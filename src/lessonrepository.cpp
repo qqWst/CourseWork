@@ -14,13 +14,19 @@
 
 using namespace std;
 
+namespace {
+
+constexpr qsizetype maximumLectureBytes = 1024 * 1024;
+
+}  // namespace
+
 struct BuiltInLesson {
     const char *key;
     const char *title;
     const char *resource;
 };
 
-//md - R.I.P
+// встроенные лекции хранятся в ресурсах сразу в HTML
 const BuiltInLesson builtInLessons[] = {
     {"algebra", "Алгебраические структуры", ":/lectures/algebra.html"},
     {"modular-arithmetic", "Сравнения по модулю", ":/lectures/modular_arithmetic.html"},
