@@ -32,5 +32,10 @@
         <file alias="queries/select_assignment_for_submit.sql">queries/select_assignment_for_submit.sql</file>
         <file alias="queries/insert_attempt.sql">queries/insert_attempt.sql</file>
         <file alias="queries/insert_answer.sql">queries/insert_answer.sql</file>
+        <file alias="lectures/img/algebra_1.png">lectures/img/algebra_1.png</file>
+        <file alias="lectures/img/time.jpg">lectures/img/time.jpg</file>
+        <file alias="lectures/img/euclid_1.png">lectures/img/euclid_1.png</file>
+        <file alias="lectures/img/euler_1.png">lectures/img/euler_1.png</file>
+        <file alias="lectures/img/euler_2.png">lectures/img/euler_2.png</file>
     </qresource>
 </RCC>

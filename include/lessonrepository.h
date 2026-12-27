@@ -9,8 +9,8 @@ using namespace std;
 struct LessonRecord {
     qint64 id = 0;
     QString title;
-    QString html;        // содержимое лекции в HTML
-    bool builtIn = false; // встроенную лекцию удалять нельзя
+    QString html;       
+    bool builtIn = false; 
 };
 
 class LessonRepository {
