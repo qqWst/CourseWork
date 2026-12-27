@@ -7,31 +7,31 @@ using namespace std;
 
 class QLabel;
 class QLineEdit;
-class QPlainTextEdit;
 class QPushButton;
-class QTextBrowser;
-class QTimer;
+class QTextCharFormat;
+class QTextEdit;
 
 class LessonEditorDialog : public QDialog {
 public:
-    LessonEditorDialog(const QString &title, const QString &markdown,
+    LessonEditorDialog(const QString &title, const QString &html,
                        QWidget *parent = nullptr);
 
     QString lessonTitle() const;
-    QString markdown() const;
+    QString html() const;
 
 private:
-    void schedulePreview();
-    void refreshPreview();
+    void mergeFormat(const QTextCharFormat &format);
+    void toggleBold();
+    void toggleItalic();
+    void toggleUnderline();
+    void toggleMonospace();
+    void setHeading(int level);
+    void applyList(bool numbered);
+    void resetFormatting();
     void updateStatus();
-    void wrapSelection(const QString &prefix, const QString &suffix = QString());
-    void insertLinePrefix(const QString &prefix);
-    void insertBlock(const QString &text);
 
     QLineEdit *mTitle = nullptr;
-    QPlainTextEdit *mEditor = nullptr;
-    QTextBrowser *mPreview = nullptr;
+    QTextEdit *mEditor = nullptr;
     QLabel *mStatus = nullptr;
     QPushButton *mSaveButton = nullptr;
-    QTimer *mPreviewTimer = nullptr;
 };

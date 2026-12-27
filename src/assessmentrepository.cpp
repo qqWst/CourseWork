@@ -289,9 +289,14 @@ vector<AssessmentSummary> listTests( bool teacher, qint64 userId, QString &error
     const QString sql = SqlQueryLoader::load(teacher ? QString("list_tests_for_teacher")
                                                      : QString("list_tests_for_student"));
 
+   
+    const QVariantList binds = teacher
+        ? QVariantList{userId}
+        : QVariantList{userId, userId, userId};
+
     vector<AssessmentSummary> result;
     QSqlQuery query(Database::instance().connection());
-    if (!runAssessmentQuery(query, sql, {userId}, error)) {
+    if (!runAssessmentQuery(query, sql, binds, error)) {
         return result;
     }
 
@@ -303,6 +308,10 @@ vector<AssessmentSummary> listTests( bool teacher, qint64 userId, QString &error
         summary.builtIn = query.value(3).toBool();
         summary.variantCount = query.value(4).toInt();
         summary.attempts = query.value(5).toInt();
+        if (query.value(6).isValid()) {
+            summary.lastScore = query.value(6).toInt();
+            summary.lastQuestionCount = query.value(7).toInt();
+        }
         result.push_back(std::move(summary));
     } return result;
 }
@@ -315,7 +324,7 @@ vector<StudentAssessmentResult> resultsFor( bool teacher, qint64 userId, QString
 
 bool AssessmentRepository::ensureBuiltInTests(QString &error) const {
     error.clear();
-    // если хоть один генератор дал некорректные данные, в базу не уйдут данные
+
     static const char *const types[] = {
         "euclid", "inverse", "modular_power", "euler_phi", "continued_fraction",
         "euclid", "inverse", "modular_power", "continued_fraction", "euclid"

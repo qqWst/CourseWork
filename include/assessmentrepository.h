@@ -24,6 +24,8 @@ struct AssessmentSummary {
     bool builtIn = false;
     int variantCount = 0;
     int attempts = 0;
+    int lastScore = 0;          
+    int lastQuestionCount = 0;  
 };
 
 struct AssessmentQuestionResult {

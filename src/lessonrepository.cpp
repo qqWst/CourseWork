@@ -20,12 +20,13 @@ struct BuiltInLesson {
     const char *resource;
 };
 
+//md - R.I.P
 const BuiltInLesson builtInLessons[] = {
-    {"algebra", "Алгебраические структуры", ":/lectures/algebra.md"},
-    {"modular-arithmetic", "Сравнения по модулю", ":/lectures/modular_arithmetic.md"},
-    {"primes-euler", "Простые числа и функция Эйлера", ":/lectures/primes_euler.md"},
-    {"euclid-inverse", "Алгоритм Евклида и обратный элемент", ":/lectures/euclid_inverse.md"},
-    {"cpp-examples", "Реализация на C++", ":/lectures/cpp_examples.md"}
+    {"algebra", "Алгебраические структуры", ":/lectures/algebra.html"},
+    {"modular-arithmetic", "Сравнения по модулю", ":/lectures/modular_arithmetic.html"},
+    {"primes-euler", "Простые числа и функция Эйлера", ":/lectures/primes_euler.html"},
+    {"euclid-inverse", "Алгоритм Евклида и обратный элемент", ":/lectures/euclid_inverse.html"},
+    {"cpp-examples", "Реализация на C++", ":/lectures/cpp_examples.html"}
 };
 
 bool runLessonQuery(QSqlQuery &query, const QString &sql, const QVariantList &binds, QString &error) {
@@ -70,7 +71,7 @@ bool LessonRepository::ensureBuiltInLessons(QString &error) const {
             return false;
         }
         const QByteArray content = file.readAll();
-        if ( content.isEmpty() || content.size() > 1024 * 1024 ) {
+        if ( content.isEmpty() || content.size() > maximumLectureBytes ) {
             error = QString("Встроенная лекция «%1» пуста или превышает 1 МиБ.")
                         .arg(QString::fromUtf8(lesson.title));
             database.rollback();
@@ -99,7 +100,7 @@ vector<LessonRecord> LessonRepository::list( QString &error) const {
     error.clear();
     vector<LessonRecord> result;
     QSqlQuery query(Database::instance().connection());
-    
+
     if (!query.exec(SqlQueryLoader::load(QString("list_lessons")))) {
         error = Database::userMessage(query.lastError());
         return result;
@@ -109,17 +110,17 @@ vector<LessonRecord> LessonRepository::list( QString &error) const {
         LessonRecord lesson;
         lesson.id = query.value(0).toLongLong();
         lesson.title = query.value(1).toString();
-        lesson.markdown = query.value(2).toString();
+        lesson.html = query.value(2).toString();
         result.push_back(std::move(lesson));
     }
 
     return result;
 }
 
-QString LessonRepository::addImported(const QString &title, const QString &markdown, qint64 teacherId) const {
+QString LessonRepository::addImported(const QString &title, const QString &html, qint64 teacherId) const {
     QString error;
     const QString cleanTitle = title.trimmed();
-    const QByteArray content = markdown.toUtf8();
+    const QByteArray content = html.toUtf8();
 
     if (teacherId <= 0) {
         error = QString("Импорт лекций доступен только преподавателю.");
@@ -129,8 +130,8 @@ QString LessonRepository::addImported(const QString &title, const QString &markd
         error = QString("Название лекции должно содержать от 1 до 200 символов.");
         return error;
     }
-    if (content.isEmpty() || content.size() > 1024 * 1024) {
-        error = QString("Файл Markdown должен быть непустым и не превышать 1 МиБ.");
+    if (content.isEmpty() || content.size() > maximumLectureBytes) {
+        error = QString("Текст лекции должен быть непустым и не превышать 1 МиБ.");
         return error;
     }
     if (content.contains('\0')) {
@@ -141,21 +142,21 @@ QString LessonRepository::addImported(const QString &title, const QString &markd
     QSqlQuery query(Database::instance().connection());
 
     if (!runLessonQuery(query, SqlQueryLoader::load(QString("insert_imported_lesson")),
-             {QString("imported-%1").arg( QUuid::createUuid().toString(QUuid::WithoutBraces)),
-              cleanTitle, markdown, teacherId}, error)) { return error; }
+             {QString("imported-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)),
+              cleanTitle, html, teacherId}, error)) { return error; }
 
     if (query.numRowsAffected() != 1) {
         error = QString("Импорт лекций доступен только преподавателю.");
         return error;
     }
-     
+
     return QString();
 }
 
 QString LessonRepository::updateLesson(qint64 lessonId, const QString &title,
-                                       const QString &markdown, qint64 teacherId) const {
+                                       const QString &html, qint64 teacherId) const {
     const QString cleanTitle = title.trimmed();
-    const QByteArray content = markdown.toUtf8();
+    const QByteArray content = html.toUtf8();
 
     if (teacherId <= 0) {
         return QString("Редактирование лекций доступно только преподавателю.");
@@ -166,7 +167,7 @@ QString LessonRepository::updateLesson(qint64 lessonId, const QString &title,
     if (cleanTitle.isEmpty() || cleanTitle.size() > 200) {
         return QString("Название лекции должно содержать от 1 до 200 символов.");
     }
-    if (content.isEmpty() || content.size() > 1024 * 1024) {
+    if (content.isEmpty() || content.size() > maximumLectureBytes) {
         return QString("Текст лекции должен быть непустым и не превышать 1 МиБ.");
     }
     if (content.contains('\0')) {
@@ -175,7 +176,7 @@ QString LessonRepository::updateLesson(qint64 lessonId, const QString &title,
     QSqlQuery query(Database::instance().connection());
     QString error;
     if (!runLessonQuery(query, SqlQueryLoader::load(QString("update_lesson")),
-                        {cleanTitle, markdown, lessonId, teacherId}, error)) {
+                        {cleanTitle, html, lessonId, teacherId}, error)) {
         return error;
     }
     if (query.numRowsAffected() != 1) {

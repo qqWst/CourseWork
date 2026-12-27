@@ -1,51 +1,59 @@
 #include "lessoneditordialog.h"
-#include <functional>
+
 #include <QDialogButtonBox>
+#include <QFont>
 #include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
-#include <QPlainTextEdit>
 #include <QPushButton>
-#include <QSplitter>
-#include <QTextBrowser>
+#include <QTextBlockFormat>
+#include <QTextCharFormat>
 #include <QTextCursor>
-#include <QTimer>
+#include <QTextEdit>
+#include <QTextList>
+#include <QTextListFormat>
 #include <QToolButton>
 #include <QVBoxLayout>
+
+#include <functional>
 
 using namespace std;
 
 namespace {
 
-constexpr int maximumLectureBytes = 1024 * 1024;
+constexpr qsizetype maximumLectureBytes = 1024 * 1024;
 
 }  // namespace
 
-LessonEditorDialog::LessonEditorDialog(const QString &title, const QString &markdown,
+LessonEditorDialog::LessonEditorDialog(const QString &title, const QString &html,
                                        QWidget *parent)
-    : QDialog(parent){
+    : QDialog(parent) {
     setWindowTitle(QString("Редактор лекции"));
-    resize(1040, 700);
+    resize(1000, 700);
 
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(16, 16, 16, 16);
     root->setSpacing(10);
 
     auto *titleRow = new QHBoxLayout;
-    titleRow->addWidget(new QLabel(QString("Название:"), this));
+    auto *titleLabel = new QLabel(QString("Название:"), this);
+    QFont labelFont = titleLabel->font();
+    labelFont.setBold(true);
+    titleLabel->setFont(labelFont);
     mTitle = new QLineEdit(title, this);
     mTitle->setMaxLength(200);
     mTitle->setPlaceholderText(QString("От 1 до 200 символов"));
+    titleRow->addWidget(titleLabel);
     titleRow->addWidget(mTitle, 1);
     root->addLayout(titleRow);
 
-    // Панель вставки разметки.
+    // Панель форматирования: работает с выделением, как в обычном редакторе
     auto *toolbar = new QHBoxLayout;
     toolbar->setSpacing(6);
     const auto addButton = [this, toolbar](const QString &text, const QString &tip,
-                                           const std::function<void()> &handler) {
+                                           auto handler) {
         auto *button = new QToolButton(this);
         button->setText(text);
         button->setToolTip(tip);
@@ -53,43 +61,36 @@ LessonEditorDialog::LessonEditorDialog(const QString &title, const QString &mark
         connect(button, &QToolButton::clicked, this, handler);
         toolbar->addWidget(button);
     };
-    addButton(QString("H2"), QString("Заголовок второго уровня"),
-              [this] { insertLinePrefix(QString("## ")); });
-    addButton(QString("B"), QString("Жирный"),
-              [this] { wrapSelection(QString("**")); });
-    addButton(QString("I"), QString("Курсив"),
-              [this] { wrapSelection(QString("*")); });
-    addButton(QString("`код`"), QString("Моноширинный фрагмент"),
-              [this] { wrapSelection(QString("`")); });
-    addButton(QString("• список"), QString("Пункт маркированного списка"),
-              [this] { insertLinePrefix(QString("- ")); });
-    addButton(QString("1."), QString("Пункт нумерованного списка"),
-              [this] { insertLinePrefix(QString("1. ")); });
-    addButton(QString("Формула"), QString("Блок с формулой или примером кода"),
-              [this] { insertBlock(QString("\n```\n\n```\n")); });
-    addButton(QString("Ссылка"), QString("Ссылка"),
-              [this] { wrapSelection(QString("["), QString("](https://)")); });
-    addButton(QString("Таблица"), QString("Заготовка таблицы"),
-              [this] { insertBlock(QString("\n| A | B |\n|---|---|\n| 1 | 2 |\n")); });
-    addButton(QString("Разделитель"), QString("Горизонтальная линия"),
-              [this] { insertBlock(QString("\n---\n")); });
+    addButton(QString("Ж"), QString("Полужирный"),
+              [this] { toggleBold(); });
+    addButton(QString("К"), QString("Курсив"),
+              [this] { toggleItalic(); });
+    addButton(QString("Ч"), QString("Подчёркнутый"),
+              [this] { toggleUnderline(); });
+    addButton(QString("Моно"), QString("Моноширинный шрифт (код, формулы)"),
+              [this] { toggleMonospace(); });
+    addButton(QString("Заголовок 1"), QString("Крупный заголовок"),
+              [this] { setHeading(1); });
+    addButton(QString("Заголовок 2"), QString("Подзаголовок"),
+              [this] { setHeading(2); });
+    addButton(QString("• список"), QString("Маркированный список"),
+              [this] { applyList(false); });
+    addButton(QString("1. список"), QString("Нумерованный список"),
+              [this] { applyList(true); });
+    addButton(QString("Сброс"), QString("Убрать форматирование"),
+              [this] { resetFormatting(); });
     toolbar->addStretch();
     root->addLayout(toolbar);
 
-    auto *splitter = new QSplitter(Qt::Horizontal, this);
-    mEditor = new QPlainTextEdit(splitter);
-    mEditor->setPlainText(markdown);
-    QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    mono.setPointSize(10);
-    mEditor->setFont(mono);
-    mEditor->setPlaceholderText(QString("Текст лекции в формате Markdown"));
-    mPreview = new QTextBrowser(splitter);
-    mPreview->setOpenExternalLinks(false);
-    splitter->addWidget(mEditor);
-    splitter->addWidget(mPreview);
-    splitter->setStretchFactor(0, 1);
-    splitter->setStretchFactor(1, 1);
-    root->addWidget(splitter, 1);
+    mEditor = new QTextEdit(this);
+    mEditor->setAcceptRichText(true);
+    mEditor->setPlaceholderText(QString("Текст лекции. Форматирование — кнопками сверху."));
+    mEditor->setHtml(html);
+    QFont editorFont = font();
+    editorFont.setPointSize(11);
+    mEditor->setFont(editorFont);
+    mEditor->setTabStopDistance(24);
+    root->addWidget(mEditor, 1);
 
     mStatus = new QLabel(this);
     mStatus->setObjectName(QString("hint"));
@@ -99,27 +100,24 @@ LessonEditorDialog::LessonEditorDialog(const QString &title, const QString &mark
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
     mSaveButton = buttons->button(QDialogButtonBox::Save);
     mSaveButton->setText(QString("Сохранить"));
-    mSaveButton->setObjectName(QString("primaryButton"));
     buttons->button(QDialogButtonBox::Cancel)->setText(QString("Отмена"));
     root->addWidget(buttons);
 
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(buttons, &QDialogButtonBox::accepted, this, [this] {
-        const QString cleanTitle = mTitle->text().trimmed();
-        const QString text = mEditor->toPlainText();
-        if (cleanTitle.isEmpty()) {
+        if (mTitle->text().trimmed().isEmpty()) {
             QMessageBox::warning(this, QString("Редактор лекции"),
                                  QString("Название лекции не может быть пустым."));
             mTitle->setFocus();
             return;
         }
-        if (text.trimmed().isEmpty()) {
+        if (mEditor->toPlainText().trimmed().isEmpty()) {
             QMessageBox::warning(this, QString("Редактор лекции"),
                                  QString("Текст лекции не может быть пустым."));
             mEditor->setFocus();
             return;
         }
-        if (text.toUtf8().size() > maximumLectureBytes) {
+        if (mEditor->document()->toHtml().toUtf8().size() > maximumLectureBytes) {
             QMessageBox::warning(this, QString("Редактор лекции"),
                                  QString("Текст лекции превышает 1 МиБ — "
                                          "сократите его или разделите на две лекции."));
@@ -127,72 +125,109 @@ LessonEditorDialog::LessonEditorDialog(const QString &title, const QString &mark
         }
         accept();
     });
+    connect(mEditor, &QTextEdit::textChanged, this, [this] { updateStatus(); });
 
-    mPreviewTimer = new QTimer(this);
-    mPreviewTimer->setSingleShot(true);
-    mPreviewTimer->setInterval(300);
-    connect(mPreviewTimer, &QTimer::timeout, this, [this] { refreshPreview(); });
-    connect(mEditor, &QPlainTextEdit::textChanged, this, [this] {
-        schedulePreview();
-        updateStatus();
-    });
-    connect(mTitle, &QLineEdit::textChanged, this, [this] { updateStatus(); });
-
-    refreshPreview();
     updateStatus();
 }
 
-QString LessonEditorDialog::lessonTitle() const{
+QString LessonEditorDialog::lessonTitle() const {
     return mTitle->text().trimmed();
 }
 
-QString LessonEditorDialog::markdown() const
-{
-    return mEditor->toPlainText();
+QString LessonEditorDialog::html() const {
+    return mEditor->document()->toHtml();
 }
 
-void LessonEditorDialog::schedulePreview(){
-    mPreviewTimer->start();
+void LessonEditorDialog::mergeFormat(const QTextCharFormat &format) {
+    QTextCursor cursor = mEditor->textCursor();
+    if (!cursor.hasSelection()) {
+        cursor.select(QTextCursor::WordUnderCursor);
+    }
+    cursor.mergeCharFormat(format);
+    mEditor->mergeCurrentCharFormat(format);
+    mEditor->setFocus();
 }
 
-void LessonEditorDialog::refreshPreview(){
-    mPreview->setMarkdown(mEditor->toPlainText());
+void LessonEditorDialog::toggleBold() {
+    QTextCharFormat format;
+    const int weight = mEditor->textCursor().charFormat().fontWeight();
+    format.setFontWeight(weight >= QFont::Bold ? QFont::Normal : QFont::Bold);
+    mergeFormat(format);
+}
+
+void LessonEditorDialog::toggleItalic() {
+    QTextCharFormat format;
+    format.setFontItalic(!mEditor->textCursor().charFormat().fontItalic());
+    mergeFormat(format);
+}
+
+void LessonEditorDialog::toggleUnderline() {
+    QTextCharFormat format;
+    format.setFontUnderline(!mEditor->textCursor().charFormat().fontUnderline());
+    mergeFormat(format);
+}
+
+void LessonEditorDialog::toggleMonospace() {
+    QTextCharFormat format;
+    format.setFontFixedPitch(true);
+    format.setFontFamilies({QString("Courier New"), QString("Consolas")});
+    mergeFormat(format);
+}
+
+void LessonEditorDialog::setHeading(int level) {
+    QTextCursor cursor = mEditor->textCursor();
+    cursor.beginEditBlock();
+
+    QTextBlockFormat blockFormat = cursor.blockFormat();
+    blockFormat.setHeadingLevel(level);
+    blockFormat.setTopMargin(level == 1 ? 14 : 10);
+    blockFormat.setBottomMargin(6);
+    cursor.setBlockFormat(blockFormat);
+
+    QTextCharFormat charFormat;
+    charFormat.setFontWeight(QFont::Bold);
+    charFormat.setFontPointSize(level == 1 ? 20 : 15);
+    cursor.select(QTextCursor::BlockUnderCursor);
+    cursor.mergeCharFormat(charFormat);
+
+    cursor.endEditBlock();
+    mEditor->setTextCursor(cursor);
+    mEditor->setFocus();
+}
+
+void LessonEditorDialog::applyList(bool numbered) {
+    QTextCursor cursor = mEditor->textCursor();
+    cursor.beginEditBlock();
+
+    QTextListFormat format;
+    format.setStyle(numbered ? QTextListFormat::ListDecimal : QTextListFormat::ListDisc);
+    format.setIndent(cursor.blockFormat().indent() + 1);
+    if (QTextList *list = cursor.currentList()) {
+        list->setFormat(format);
+    } else {
+        cursor.createList(format);
+    }
+
+    cursor.endEditBlock();
+    mEditor->setFocus();
+}
+
+void LessonEditorDialog::resetFormatting() {
+    QTextCursor cursor = mEditor->textCursor();
+    cursor.beginEditBlock();
+    cursor.setCharFormat(QTextCharFormat());
+    QTextBlockFormat blockFormat;
+    blockFormat.setHeadingLevel(0);
+    cursor.setBlockFormat(blockFormat);
+    cursor.endEditBlock();
+    mEditor->setFocus();
 }
 
 void LessonEditorDialog::updateStatus() {
     const int characters = static_cast<int>(mEditor->toPlainText().size());
-    const qsizetype bytes = mEditor->toPlainText().toUtf8().size();
-    mStatus->setText(QString("Символов: %1 · Байт: %2 из %3 · Markdown, предпросмотр справа.")
+    const qsizetype bytes = mEditor->document()->toHtml().toUtf8().size();
+    mStatus->setText(QString("Символов: %1 · Размер: %2 КБ из %3 КБ · форматирование применяется к выделению.")
                          .arg(characters)
-                         .arg(bytes)
-                         .arg(maximumLectureBytes));
-}
-
-void LessonEditorDialog::wrapSelection(const QString &prefix, const QString &suffix) {
-    QTextCursor cursor = mEditor->textCursor();
-    const QString selected = cursor.selectedText();
-    const QString closing = suffix.isEmpty() ? prefix : suffix;
-    if (selected.isEmpty()) {
-        cursor.insertText(prefix + closing);
-        cursor.movePosition(QTextCursor::Left, QTextCursor::MoveAnchor, closing.size());
-    } else {
-        cursor.insertText(prefix + selected + closing);
-    }
-    mEditor->setTextCursor(cursor);
-    mEditor->setFocus();
-}
-
-void LessonEditorDialog::insertLinePrefix(const QString &prefix) {
-    QTextCursor cursor = mEditor->textCursor();
-    cursor.movePosition(QTextCursor::StartOfLine);
-    cursor.insertText(prefix);
-    mEditor->setTextCursor(cursor);
-    mEditor->setFocus();
-}
-
-void LessonEditorDialog::insertBlock(const QString &text) {
-    QTextCursor cursor = mEditor->textCursor();
-    cursor.insertText(text);
-    mEditor->setTextCursor(cursor);
-    mEditor->setFocus();
+                         .arg(bytes / 1024)
+                         .arg(maximumLectureBytes / 1024));
 }

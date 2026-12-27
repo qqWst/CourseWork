@@ -21,18 +21,11 @@ public:
 
 private:
     void loadTopic(int row);
-    void importLesson();
-    void exportLesson();
     void importPdfLesson();
     void exportPdfLesson();
     void editLesson();
 
-    QPushButton *mEditButton = nullptr;
-
-    QString chooseMarkdownFile(const QString &title, const QString &defaultName,
-                               bool forSaving);
-    QString choosePdfFile(const QString &title, const QString &defaultName,
-                          bool forSaving);
+    QString choosePdfFile(const QString &title, const QString &defaultName, bool forSaving);
     bool exportPdf(const LessonRecord &lesson, const QString &path, QString &error);
 
     User mUser;
@@ -44,6 +37,4 @@ private:
     QLabel *mFeedback = nullptr;
     QPushButton *mImportButton = nullptr;
     QPushButton *mExportButton = nullptr;
-    QPushButton *mImportPdfButton = nullptr;
-    QPushButton *mExportPdfButton = nullptr;
 };

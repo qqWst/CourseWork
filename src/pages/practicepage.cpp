@@ -28,15 +28,13 @@ using namespace std;
 
 namespace {
 
-void setFeedbackStyle(QLabel *label, const QString &objectName)
-{
+void setFeedbackStyle(QLabel *label, const QString &objectName) {
     label->setObjectName(objectName);
     label->style()->unpolish(label);
     label->style()->polish(label);
 }
 
-void clearFeedback(QLabel *label)
-{
+void clearFeedback(QLabel *label) {
     setFeedbackStyle(label, QString("hint"));
     label->clear();
 }
@@ -47,38 +45,9 @@ constexpr int maximumLevel = 5;
 
 PracticePage::PracticePage(QWidget *parent)
     : QWidget(parent) {
-    auto *root = new QVBoxLayout(this);
+    auto *root = new QHBoxLayout(this);
     root->setContentsMargins(16, 16, 16, 16);
     root->setSpacing(12);
-
-    auto *difficultyRow = new QHBoxLayout;
-    difficultyRow->setSpacing(10);
-    auto *difficultyLabel = new QLabel(QString("Сложность:"), this);
-    QFont difficultyFont = difficultyLabel->font();
-    difficultyFont.setBold(true);
-    difficultyLabel->setFont(difficultyFont);
-
-    mDifficulty = new QComboBox(this);
-    mDifficulty->setMinimumWidth(360);
-    mDifficulty->setMinimumContentsLength(24);
-    mDifficulty->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    mDifficulty->view()->setMinimumWidth(430);
-    mDifficulty->setToolTip(QString(
-        "Уровень 1 — самые простые числа, уровень 5 — самые большие.\n"
-        "Диапазоны зависят от типа задания и указаны рядом с названием уровня.\n"
-        "При ручном вводе чисел уровень подставляется автоматически."));
-
-    mDifficultyHint = new QLabel(this);
-    mDifficultyHint->setObjectName(QString("hint"));
-    mDifficultyHint->setWordWrap(true);
-
-    difficultyRow->addWidget(difficultyLabel);
-    difficultyRow->addWidget(mDifficulty);
-    difficultyRow->addWidget(mDifficultyHint, 1);
-    root->addLayout(difficultyRow);
-
-    auto *body = new QHBoxLayout;
-    body->setSpacing(12);
 
     mTypes = new QListWidget(this);
     mTypes->setObjectName(QString("navigation"));
@@ -87,16 +56,42 @@ PracticePage::PracticePage(QWidget *parent)
     for (const ExerciseStrategy *strategy : strategies) {
         mTypes->addItem(QString::fromUtf8(strategy->label().c_str()));
     }
-    body->addWidget(mTypes);
+    root->addWidget(mTypes);
 
     auto *content = new QVBoxLayout;
     content->setSpacing(12);
+
+    // Название алгоритма
     mTitle = new QLabel(this);
     mTitle->setObjectName(QString("title"));
+    content->addWidget(mTitle);
+
+    // Выбор сложности — сразу под названием алгоритма, без подписи справа
+    auto *difficultyRow = new QHBoxLayout;
+    difficultyRow->setSpacing(10);
+    auto *difficultyLabel = new QLabel(QString("Сложность:"), this);
+    QFont difficultyFont = difficultyLabel->font();
+    difficultyFont.setBold(true);
+    difficultyLabel->setFont(difficultyFont);
+
+    mDifficulty = new QComboBox(this);
+    mDifficulty->setMinimumWidth(380);
+    mDifficulty->setMinimumContentsLength(24);
+    mDifficulty->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    mDifficulty->view()->setMinimumWidth(440);
+    mDifficulty->setToolTip(QString(
+        "Уровень 1 — самые простые числа, уровень 5 — самые большие.\n"
+        "Диапазоны чисел указаны рядом с названием уровня.\n"
+        "При ручном вводе чисел уровень подставляется автоматически."));
+
+    difficultyRow->addWidget(difficultyLabel);
+    difficultyRow->addWidget(mDifficulty);
+    difficultyRow->addStretch();
+    content->addLayout(difficultyRow);
+
     mStatement = new QLabel(this);
     mStatement->setWordWrap(true);
     mStatement->setObjectName(QString("hint"));
-    content->addWidget(mTitle);
     content->addWidget(mStatement);
 
     mFormHost = new QWidget(this);
@@ -142,8 +137,7 @@ PracticePage::PracticePage(QWidget *parent)
     content->addWidget(mSolutionBox);
 
     content->addStretch();
-    body->addLayout(content, 1);
-    root->addLayout(body, 1);
+    root->addLayout(content, 1);
 
     setSolutionVisible(false);
 
@@ -162,7 +156,6 @@ PracticePage::PracticePage(QWidget *parent)
                     mLevel = level;
                 }
                 mLevelDetected = false;
-                updateDifficultyHint();
                 generateRandomProblem();
             });
     connect(mSolutionButton, &QPushButton::toggled, this,
@@ -180,7 +173,6 @@ void PracticePage::populateDifficultyLevels() {
 
     if (!mStrategy) {
         mDifficulty->setEnabled(false);
-        mDifficultyHint->clear();
         return;
     }
 
@@ -195,27 +187,12 @@ void PracticePage::populateDifficultyLevels() {
             const QString title = QString::fromUtf8(levels[index].title.c_str());
             const QString hint = QString::fromUtf8(levels[index].hint.c_str());
             mDifficulty->addItem(QString("%1 · %2 — %3").arg(level).arg(title, hint), level);
-            mDifficulty->setItemData(mDifficulty->count() - 1, hint, Qt::UserRole + 1);
         }
     }
 
     mDifficulty->setEnabled(true);
     const int level = clamp(mLevel, 1, mDifficulty->count());
     mDifficulty->setCurrentIndex(level - 1);
-    updateDifficultyHint();
-}
-
-void PracticePage::updateDifficultyHint() {
-    const QString hint = mDifficulty->itemData(mDifficulty->currentIndex(),
-                                               Qt::UserRole + 1).toString();
-    if (hint.isEmpty()) {
-        mDifficultyHint->setText(QString(
-            "С ростом уровня увеличиваются числа, модуль и показатель степени."));
-        return;
-    }
-    mDifficultyHint->setText(mLevelDetected
-        ? QString("Сложность определена по введённым числам: %1.").arg(hint)
-        : QString("Будут сгенерированы: %1.").arg(hint));
 }
 
 void PracticePage::setSolutionVisible(bool visible) {
@@ -229,6 +206,7 @@ void PracticePage::setSolutionVisible(bool visible) {
     }
 }
 
+// Уровень пересчитывается по введённым вручную числам и выставляется в том же списке.
 void PracticePage::syncDifficultyWithInput() {
     if (!mStrategy || !mDifficulty->isEnabled()) {
         return;
@@ -238,13 +216,11 @@ void PracticePage::syncDifficultyWithInput() {
     QString error;
     if (!readProblem(values, data, error)) {
         mLevelDetected = false;
-        updateDifficultyHint();
         return;
     }
     const int detected = ExerciseSupport::levelFor(mKind, data);
     if (detected <= 0) {
         mLevelDetected = false;
-        updateDifficultyHint();
         return;
     }
 
@@ -255,11 +231,10 @@ void PracticePage::syncDifficultyWithInput() {
         QSignalBlocker blocker(mDifficulty);
         mDifficulty->setCurrentIndex(index);
     }
-    updateDifficultyHint();
 }
 
-void PracticePage::selectStrategy(int row){
-    const vector<const ExerciseStrategy*> strategies = ExerciseRegistry::instance().strategies();
+void PracticePage::selectStrategy(int row) {
+    const vector<const ExerciseStrategy *> strategies = ExerciseRegistry::instance().strategies();
     if (row < 0 || row >= static_cast<int>(strategies.size())) {
         mStrategy = nullptr;
         populateDifficultyLevels();
@@ -289,6 +264,7 @@ void PracticePage::selectStrategy(int row){
             clearFeedback(mFeedback);
             updateStatement();
         });
+        // textEdited срабатывает только при вводе пользователем, но не при setText()
         connect(edit, &QLineEdit::textEdited, this,
                 [this] { syncDifficultyWithInput(); });
     }
@@ -313,7 +289,6 @@ void PracticePage::generateRandomProblem() {
     mLevelDetected = false;
     setSolutionVisible(false);
     updateStatement();
-    updateDifficultyHint();
 }
 
 bool PracticePage::readProblem(map<string, string> &values, ExerciseData &data,

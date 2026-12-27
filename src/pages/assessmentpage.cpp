@@ -90,8 +90,7 @@ private:
     vector<QLineEdit *> mAnswers;
 };
 
-void setupTable(QTableWidget *table, const QStringList &headers, bool stretchSecondColumn = false)
-{
+void setupTable(QTableWidget *table, const QStringList &headers, bool stretchSecondColumn = false){
     table->setColumnCount(headers.size());
     table->setHorizontalHeaderLabels(headers);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -114,8 +113,7 @@ void setupTable(QTableWidget *table, const QStringList &headers, bool stretchSec
     }
 }
 
-QTableWidget *makeResultsTable(QWidget *parent, bool teacher)
-{
+QTableWidget *makeResultsTable(QWidget *parent, bool teacher){
     auto *table = new QTableWidget(parent);
     setupTable(table, teacher
         ? QStringList{QString("№"), QString("Тест"), QString("Студент"),
@@ -127,8 +125,7 @@ QTableWidget *makeResultsTable(QWidget *parent, bool teacher)
 }
 
 void showDetailedResult(QWidget *parent, const StudentAssessmentResult &result,
-                        bool showStudentName)
-{
+                        bool showStudentName){
     QDialog dialog(parent);
     dialog.setWindowTitle(QString("Подробный результат"));
     dialog.resize(920, 600);
@@ -194,8 +191,7 @@ void showDetailedResult(QWidget *parent, const StudentAssessmentResult &result,
 }
 
 AssessmentPage::AssessmentPage(User user, QWidget *parent)
-    : QWidget(parent), mUser(::move(user))
-{
+    : QWidget(parent), mUser(::move(user)){
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(16, 16, 16, 16);
     root->setSpacing(10);
@@ -206,8 +202,11 @@ AssessmentPage::AssessmentPage(User user, QWidget *parent)
     root->addWidget(heading);
 
     mTable = new QTableWidget(this);
-    setupTable(mTable, {QString("№ п/п"), QString("Название"),
-        QString("Дата создания"), QString("Вариантов"), QString("Состояние")});
+    setupTable(mTable, mUser.role == UserRole::Teacher
+        ? QStringList{QString("№ п/п"), QString("Название"), QString("Дата создания"),
+                      QString("Вариантов"), QString("Состояние")}
+        : QStringList{QString("№ п/п"), QString("Название"), QString("Дата создания"),
+                      QString("Вариантов"), QString("Решено"), QString("Состояние")});
     root->addWidget(mTable, 1);
 
     mFeedback = new QLabel(this);
@@ -221,7 +220,7 @@ AssessmentPage::AssessmentPage(User user, QWidget *parent)
     auto *createButton = new QPushButton(QString("＋ Создать тест"), this);
     createButton->setObjectName(QString("primaryButton"));
     mResultsButton = new QPushButton(this);
-    mResultsButton->setObjectName(QString("secondaryButton"));
+    mResultsButton->setObjectName(QString("primaryButton"));
     const bool teacher = mUser.role == UserRole::Teacher;
     mResultsButton->setText(teacher ? QString("Результаты студентов")
                                      : QString("Мои результаты"));
@@ -246,8 +245,7 @@ AssessmentPage::AssessmentPage(User user, QWidget *parent)
     refresh();
 }
 
-void AssessmentPage::refresh()
-{
+void AssessmentPage::refresh(){
     QString error;
     if (!mRepository.ensureBuiltInTests(error)) {
         mFeedback->setObjectName(QString("errorLabel"));
@@ -279,23 +277,40 @@ void AssessmentPage::refresh()
         mTable->setItem(row, 2, new QTableWidgetItem(
             test.createdAt.toLocalTime().toString(QString("dd.MM.yyyy HH:mm"))));
         mTable->setItem(row, 3, new QTableWidgetItem(QString::number(test.variantCount)));
-        QString state;
+
         if (mUser.role == UserRole::Teacher) {
-            state = QString("Сдано работ: %1").arg(test.attempts);
-        } else if (test.builtIn) {
+            mTable->setItem(row, 4, new QTableWidgetItem(
+                QString("Сдано работ: %1").arg(test.attempts)));
+            continue;
+        }
+        auto *solvedItem = new QTableWidgetItem(
+            test.lastQuestionCount > 0
+                ? QString("%1 из %2").arg(test.lastScore).arg(test.lastQuestionCount)
+                : QString("—"));
+        solvedItem->setTextAlignment(Qt::AlignCenter);
+        if (test.lastQuestionCount > 0) {
+            solvedItem->setForeground(QBrush(QColor(
+                test.lastScore >= test.lastQuestionCount ? QString("#1b5e20")
+                                                         : QString("#b00020"))));
+        }
+        mTable->setItem(row, 4, solvedItem);
+
+        QString state;
+        if (test.builtIn) {
             state = QString("Попыток: %1").arg(test.attempts);
-        } else if (test.attempts > 0) {
+        } else if (test.attempts == 0) {
+            state = QString("Ожидает сдачи");
+        } else if (test.lastQuestionCount > 0 && test.lastScore >= test.lastQuestionCount) {
             state = QString("Сдано");
         } else {
-            state = QString("Ожидает сдачи");
+            state = QString("Не сдано");
         }
-        mTable->setItem(row, 4, new QTableWidgetItem(state));
+        mTable->setItem(row, 5, new QTableWidgetItem(state));
     }
     mStartButton->setEnabled(false);
 }
 
-qint64 AssessmentPage::selectedTestId() const
-{
+qint64 AssessmentPage::selectedTestId() const{
     const int row = mTable->currentRow();
     if (row < 0 || !mTable->item(row, 0)) {
         return 0;
@@ -303,8 +318,7 @@ qint64 AssessmentPage::selectedTestId() const
     return mTable->item(row, 0)->data(Qt::UserRole).toLongLong();
 }
 
-void AssessmentPage::createTest()
-{
+void AssessmentPage::createTest(){
     if (mUser.role != UserRole::Teacher) {
         return;
     }
@@ -322,8 +336,7 @@ void AssessmentPage::createTest()
         QString("Тест доступен студентам. Новые назначения будут равномерно распределяться между вариантами."));
 }
 
-void AssessmentPage::showResults()
-{
+void AssessmentPage::showResults(){
     const bool teacher = mUser.role == UserRole::Teacher;
     QString error;
     const vector<StudentAssessmentResult> results = teacher
@@ -395,8 +408,7 @@ void AssessmentPage::showResults()
     dialog.exec();
 }
 
-void AssessmentPage::startSelectedTest()
-{
+void AssessmentPage::startSelectedTest(){
     if (mUser.role != UserRole::Student) {
         return;
     }

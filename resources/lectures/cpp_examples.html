@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Реализация на C++</title>
+<style>
+body{font-family:"DejaVu Sans",Arial,sans-serif;font-size:11pt;color:#17352a;}
+h1{font-size:20pt;color:#1d5c40;margin:0 0 12px;}
+h2{font-size:15pt;color:#23654a;margin:18px 0 8px;}
+h3{font-size:12pt;color:#23654a;margin:14px 0 6px;}
+p{margin:0 0 9px;line-height:1.42;}
+ul,ol{margin:0 0 9px 22px;padding:0;}
+li{margin:0 0 5px;line-height:1.42;}
+code{font-family:"DejaVu Sans Mono","Courier New",monospace;font-size:9.5pt;}
+pre{background:#e7f3ea;border:1px solid #a9cdb8;padding:8px;white-space:pre-wrap;}
+p.note{background:#fdf6d8;border-left:4px solid #357c55;padding:8px 10px;}
+</style>
+</head>
+<body>
+<h1>Реализация на C++</h1>
+<p>В этой вкладке собраны все программы курса: по одному месту на каждый алгоритм. Код не привязан к интерфейсу — это обычные функции, которые можно вставить в свой проект или проверить в любой среде разработки. В самих главах теории остались только формулы, примеры и пояснения.</p>
+<p class="note"><b>Два правила, без которых модульная арифметика не работает.</b> 1) Остаток в C++ бывает отрицательным: <code>(-7) % 5 == -2</code>, а математический остаток равен 3. 2) Произведение двух 64-битных чисел не помещается в 64 бита. Поэтому модуль ограничен значением 2³² − 1 = 4 294 967 295, и промежуточные произведения укладываются в беззнаковые 64 бита. 3) В примерах используются типы <code>std::uint64_t</code> и <code>std::int64_t</code> с фиксированной шириной 64 бита; их нужно подключать через <code>&lt;cstdint&gt;</code> в каждом файле, где они используются.</p>
+
+<h2>1. Алгебраические структуры</h2>
+<h3>1.1. Арность операции — это число параметров функции</h3>
+<p>Алгебра &lt;ℤ; +, −, *&gt; типа &lt;2, 1, 2&gt;</p>
+<pre><code>#include &lt;cstdint&gt;
+
+std::uint64_t add(std::uint64_t a, std::uint64_t b)      { return a + b; }
+std::uint64_t multiply(std::uint64_t a, std::uint64_t b) { return a * b; }
+
+std::uint64_t negate(std::uint64_t a) { return 0 - a; }
+
+std::uint64_t zero() { return 0; }
+std::uint64_t one()  { return 1; }</code></pre>
+
+<h3>1.2. Проверка свойств группы на примере сложения по модулю n</h3>
+<p>Ассоциативность, нейтральный и обратный элемент</p>
+<pre><code>bool isAssociativeAddMod(int n) {
+    for (int a = 0; a &lt; n; ++a)
+        for (int b = 0; b &lt; n; ++b)
+            for (int c = 0; c &lt; n; ++c) {
+                const int left  = ((a + b) % n + c) % n;
+                const int right = (a + (b + c) % n) % n;
+                if (left != right) return false;
+            }
+    return true;
+}</code></pre>
+
+<h3>1.3. Кольцо вычетов ℤₚ как класс</h3>
+<p>Класс ModInt: значение всегда в диапазоне 0…m−1</p>
+<pre><code>#include &lt;cstdint&gt;
+
+class ModInt {
+    std::uint64_t v;
+    std::uint64_t m;
+public:
+    ModInt(std::uint64_t value, std::uint64_t mod) : m(mod) {
+        v = ((value % mod) + mod) % mod;
+    }
+    std::uint64_t value() const { return v; }
+
+    ModInt operator+(const ModInt&amp; o) const { return ModInt(v + o.v, m); }
+    ModInt operator*(const ModInt&amp; o) const { return ModInt(v * o.v, m); }
+    bool operator==(const ModInt&amp; o) const { return v == o.v &amp;&amp; m == o.m; }
+};</code></pre>
+
+<h2>2. Сравнения по модулю</h2>
+<p>Математический остаток, сравнимость, критерий разности</p>
+<pre><code>#include &lt;cstdint&gt;
+
+std::uint64_t mod(std::uint64_t a, std::uint64_t m) {
+    return a % m;
+}
+
+std::int64_t modSigned(std::int64_t a, std::int64_t m) {
+    const std::int64_t r = a % m;
+    return r &lt; 0 ? r + m : r;
+}
+
+bool areCongruent(std::int64_t a, std::int64_t b, std::int64_t m) {
+    return modSigned(a, m) == modSigned(b, m);
+}
+
+bool byCriterion(std::int64_t a, std::int64_t b, std::int64_t m) {
+    const std::int64_t d = a &gt; b ? a - b : b - a;
+    return d % m == 0;
+}</code></pre>
+<p class="note"><b>Почему в примере два варианта.</b> Для беззнаковых чисел (<code>std::uint64_t</code>) оператор <code>%</code> уже даёт правильный остаток. Для знаковых нужен вариант <code>modSigned</code>: иначе <code>-7 % 5</code> вернёт −2, и сравнимость будет считаться неверно.</p>
+
+<h2>3. Алгоритм Евклида</h2>
+<h3>3.1. НОД через остатки</h3>
+<p>Без рекурсии и без переполнения</p>
+<pre><code>#include &lt;cstdint&gt;
+#include &lt;utility&gt;
+
+std::uint64_t gcd(std::uint64_t a, std::uint64_t b) {
+    if (a &lt; b) std::swap(a, b);
+    while (b != 0) {
+        const std::uint64_t r = a % b;
+        a = b;
+        b = r;
+    }
+    return a;
+}</code></pre>
+
+<h3>3.2. Расширенный алгоритм: коэффициенты Безу</h3>
+<p>Возвращает НОД и коэффициенты u, v: a·u + b·v = НОД</p>
+<pre><code>#include &lt;cstdint&gt;
+
+std::int64_t gcdExtended(std::int64_t a, std::int64_t b, std::int64_t&amp; u, std::int64_t&amp; v) {
+    std::int64_t oldR = a, r = b;
+    std::int64_t oldU = 1, uu = 0;
+    std::int64_t oldV = 0, vv = 1;
+
+    while (r != 0) {
+        const std::int64_t q = oldR / r;
+        const std::int64_t nextR = oldR - q * r;
+        const std::int64_t nextU = oldU - q * uu;
+        const std::int64_t nextV = oldV - q * vv;
+        oldR = r;  r  = nextR;
+        oldU = uu; uu = nextU;
+        oldV = vv; vv = nextV;
+    }
+    u = oldU;
+    v = oldV;
+    return oldR;
+}</code></pre>
+
+<h3>3.3. Обратный элемент по модулю</h3>
+<p>false, если обратного элемента не существует</p>
+<pre><code>bool modInverse(std::uint64_t a, std::uint64_t n, std::uint64_t&amp; inverse) {
+    std::int64_t u = 0, v = 0;
+    const std::int64_t g = gcdExtended((std::int64_t)(a % n), (std::int64_t)n, u, v);
+    if (g != 1) return false;
+    const std::int64_t m = (std::int64_t)n;
+    inverse = (std::uint64_t)((u % m + m) % m);
+    return true;
+}</code></pre>
+
+<h2>4. Возведение в степень по модулю</h2>
+<p>Бинарный метод: O(log e) умножений</p>
+<pre><code>std::uint64_t modPow(std::uint64_t base, std::uint64_t exp, std::uint64_t mod) {
+    if (mod == 1) return 0;
+    std::uint64_t result = 1;
+    base %= mod;
+    while (exp &gt; 0) {
+        if (exp &amp; 1u) result = (result * base) % mod;
+        base = (base * base) % mod;
+        exp &gt;&gt;= 1;
+    }
+    return result;
+}
+
+std::uint64_t inverseFermat(std::uint64_t a, std::uint64_t p) {
+    return modPow(a, p - 2, p);
+}</code></pre>
+<p class="note"><b>Пример.</b> modPow(3, 13, 7): 13 = 8 + 4 + 1, поэтому ответ равен 3¹ · 3⁴ · 3⁸ ≡ 3 · 4 · 2 = 24 ≡ 3 (mod 7).</p>
+
+<h2>5. Простые числа</h2>
+<h3>5.1. Проверка на простоту за O(√n)</h3>
+<p>Перебор только по 6k ± 1</p>
+<pre><code>bool isPrime(std::uint64_t n) {
+    if (n &lt; 2) return false;
+    if (n == 2 || n == 3) return true;
+    if (n % 2 == 0 || n % 3 == 0) return false;
+    for (std::uint64_t i = 5; i * i &lt;= n; i += 6) {
+        if (n % i == 0 || n % (i + 2) == 0) return false;
+    }
+    return true;
+}</code></pre>
+
+<h3>5.2. Решето Эратосфена</h3>
+<p>Все простые до n включительно</p>
+<pre><code>#include &lt;vector&gt;
+
+std::vector&lt;std::uint32_t&gt; sieve(std::uint32_t n) {
+    std::vector&lt;bool&gt; composite(n + 1, false);
+    std::vector&lt;std::uint32_t&gt; primes;
+    for (std::uint32_t i = 2; i &lt;= n; ++i) {
+        if (composite[i]) continue;
+        primes.push_back(i);
+        for (std::uint64_t j = (std::uint64_t)i * i; j &lt;= n; j += i)
+            composite[(std::size_t)j] = true;
+    }
+    return primes;
+}</code></pre>
+
+<h3>5.3. Каноническое разложение</h3>
+<p>Пары «простой множитель — степень»</p>
+<pre><code>#include &lt;map&gt;
+
+std::map&lt;std::uint64_t, int&gt; factorize(std::uint64_t n) {
+    std::map&lt;std::uint64_t, int&gt; factors;
+    for (std::uint64_t p = 2; p * p &lt;= n; ++p) {
+        while (n % p == 0) {
+            ++factors[p];
+            n /= p;
+        }
+    }
+    if (n &gt; 1) ++factors[n];
+    return factors;
+}</code></pre>
+
+<h2>6. Функция Эйлера</h2>
+<p>По различным простым делителям: O(√n)</p>
+<pre><code>std::uint64_t eulerPhi(std::uint64_t n) {
+    if (n == 0) return 0;
+    std::uint64_t result = n;
+    for (std::uint64_t p = 2; p * p &lt;= n; ++p) {
+        if (n % p != 0) continue;
+        while (n % p == 0) n /= p;
+        result -= result / p;
+    }
+    if (n &gt; 1) result -= result / n;
+    return result;
+}</code></pre>
+<p class="note"><b>Проверка результата.</b> Для простого p функция должна вернуть p − 1, для pᵏ — pᵏ⁻¹(p − 1). Если для 100 получается 40, а для 360 — 96, реализация верна.</p>
+
+<h2>7. Всё вместе: маленький пример RSA</h2>
+<p>Генерация ключей, шифрование и расшифрование на небольших числах</p>
+<pre><code>bool rsaDemo(std::uint64_t p, std::uint64_t q, std::uint64_t&amp; e, std::uint64_t&amp; d, std::uint64_t&amp; N) {
+    N = p * q;
+    const std::uint64_t phi = (p - 1) * (q - 1);
+    e = 3;
+    while (e &lt; phi &amp;&amp; gcd(e, phi) != 1) e += 2;
+    return modInverse(e, phi, d);
+}</code></pre>
+
+<h2>8. Как это связано с программой</h2>
+<ul>
+<li>Функции <code>gcd</code>, <code>modInverse</code>, <code>modPow</code> и <code>eulerPhi</code> соответствуют типам заданий в разделе «Практика». Интерфейс принимает итоговый ответ и сообщает только, правильный он или нет.</li>
+<li>Все вычисления ведутся в 64-битных беззнаковых числах при модуле не больше 2³² − 1, поэтому переполнения не происходит.</li>
+<li>В тестах те же типы заданий используют стратегии из реестра. Эталонные ответы не выводятся студенту.</li>
+</ul>
+<p class="note"><b>Проверьте себя.</b> Соберите функции из этой вкладки в один файл и самостоятельно проверьте: gcd(1071, 462) = 21, modInverse(5, 17) = 7, modPow(2, 10, 1000) = 24, eulerPhi(100) = 40, factorize(270) = {2:1, 3:3, 5:1}. В «Практике» можно решить аналогичные задания; приложение покажет только правильность введённого ответа.</p>
+</body>
+</html>

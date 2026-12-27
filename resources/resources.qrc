@@ -1,10 +1,10 @@
 <RCC>
     <qresource prefix="/">
-        <file alias="lectures/algebra.md">lectures/algebra.md</file>
-        <file alias="lectures/modular_arithmetic.md">lectures/modular_arithmetic.md</file>
-        <file alias="lectures/primes_euler.md">lectures/primes_euler.md</file>
-        <file alias="lectures/euclid_inverse.md">lectures/euclid_inverse.md</file>
-        <file alias="lectures/cpp_examples.md">lectures/cpp_examples.md</file>
+        <file alias="lectures/algebra.html">lectures/algebra.html</file>
+        <file alias="lectures/modular_arithmetic.html">lectures/modular_arithmetic.html</file>
+        <file alias="lectures/primes_euler.html">lectures/primes_euler.html</file>
+        <file alias="lectures/euclid_inverse.html">lectures/euclid_inverse.html</file>
+        <file alias="lectures/cpp_examples.html">lectures/cpp_examples.html</file>
         <file alias="queries/schema_check.sql">queries/schema_check.sql</file>
         <file alias="queries/insert_user.sql">queries/insert_user.sql</file>
         <file alias="queries/exists_any_user.sql">queries/exists_any_user.sql</file>
@@ -13,6 +13,7 @@
         <file alias="queries/insert_built_in_lesson.sql">queries/insert_built_in_lesson.sql</file>
         <file alias="queries/list_lessons.sql">queries/list_lessons.sql</file>
         <file alias="queries/insert_imported_lesson.sql">queries/insert_imported_lesson.sql</file>
+        <file alias="queries/update_lesson.sql">queries/update_lesson.sql</file>
         <file alias="queries/insert_built_in_test.sql">queries/insert_built_in_test.sql</file>
         <file alias="queries/insert_teacher_test.sql">queries/insert_teacher_test.sql</file>
         <file alias="queries/insert_variant.sql">queries/insert_variant.sql</file>
@@ -30,7 +31,5 @@
         <file alias="queries/select_assignment_for_submit.sql">queries/select_assignment_for_submit.sql</file>
         <file alias="queries/insert_attempt.sql">queries/insert_attempt.sql</file>
         <file alias="queries/insert_answer.sql">queries/insert_answer.sql</file>
-                <file alias="queries/update_lesson.sql">queries/update_lesson.sql</file>
-        <file>queries/update_lesson.sql</file>
     </qresource>
 </RCC>

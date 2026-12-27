@@ -30,13 +30,12 @@ private:
     void checkAnswer();
     void updateStatement();
     void updateSolution();
-    void updateDifficultyHint();
     void populateDifficultyLevels();
     void syncDifficultyWithInput();
     void setSolutionVisible(bool visible);
-    bool readProblem(map<string, string> &values
-                    , map<string, string> &data
-                    , QString &error) const;
+    bool readProblem(map<string, string> &values,
+                     map<string, string> &data,
+                     QString &error) const;
 
     const ExerciseStrategy *mStrategy = nullptr;
     QListWidget *mTypes = nullptr;
@@ -45,7 +44,6 @@ private:
     QLabel *mTitle = nullptr;
     QLabel *mStatement = nullptr;
     QLabel *mFeedback = nullptr;
-    QLabel *mDifficultyHint = nullptr;
     QLineEdit *mAnswer = nullptr;
     QPushButton *mRandomButton = nullptr;
     QPushButton *mCheckButton = nullptr;

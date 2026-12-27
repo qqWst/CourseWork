@@ -17,8 +17,7 @@ const char *const mutedColor = "#4d6b5c";
 const char *const accentColor = "#357c55";
 const char *const accentHoverColor = "#2c6d4b";
 
-void Theme::apply(QApplication &app)
-{
+void Theme::apply(QApplication &app) {
     QApplication::setStyle(QStyleFactory::create("Fusion"));
 
     QFont font = app.font();
@@ -69,18 +68,20 @@ void Theme::apply(QApplication &app)
         QLabel#subtitle { font-size: 14pt; font-weight: bold; color: #23654a; }
         QLabel#hint { color: %5; }
 
+        /* Все кнопки одинаково зелёные */
         QPushButton { background: %6; color: white;
           font-weight: bold; border: none; border-radius: 6px; padding: 7px 14px; }
         QPushButton:hover { background: %7; }
         QPushButton:pressed { background: #2a6444; }
         QPushButton:disabled { background: #c9dcd2; color: #44604f; }
-        QPushButton#secondaryButton { background: #e7f3ea; color: #245b3e;
-          border: 1px solid %3; }
-        QPushButton#secondaryButton:hover { background: #d3e8db; }
-        QPushButton#secondaryButton:pressed { background: #c7dfd0; }
-        QPushButton#dangerButton { background: #faecec; color: #8b2b2b;
-          border: 1px solid #e3b7b7; }
-        QPushButton#dangerButton:hover { background: #f5dede; }
+        QPushButton:focus { outline: none; }
+
+        QToolButton { background: %6; color: white; font-weight: bold;
+          border: none; border-radius: 6px; padding: 6px 10px; }
+        QToolButton:hover { background: %7; }
+        QToolButton:pressed { background: #2a6444; }
+        QToolButton:disabled { background: #c9dcd2; color: #44604f; }
+
         QLabel#successLabel { color: #1b5e20; font-weight: bold; }
         QLabel#warningLabel, QLabel#errorLabel { color: #b00020; font-weight: bold; }
 

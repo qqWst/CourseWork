@@ -4,9 +4,7 @@
 #  include <QPdfDocument>
 #endif
 
-#include <QByteArray>
 #include <QFile>
-#include <QFileDevice>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFont>
@@ -14,12 +12,13 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMarginsF>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPageLayout>
 #include <QPageSize>
 #include <QPdfWriter>
+#include <QPoint>
 #include <QPushButton>
-#include <QSaveFile>
 #include <QSplitter>
 #include <QStringList>
 #include <QTextBrowser>
@@ -27,7 +26,6 @@
 #include <QVBoxLayout>
 
 #include <cstddef>
-#include <initializer_list>
 
 using namespace std;
 
@@ -35,7 +33,7 @@ namespace {
 
 constexpr qsizetype maximumLectureBytes = 1024 * 1024;
 
-QString suggestedMarkdownFileName(const QString &title) {
+QString suggestedPdfFileName(const QString &title) {
     QString name = title.trimmed();
     const QString forbidden = QString("\\/:*?\"<>|");
     for (qsizetype index = 0; index < name.size(); ++index) {
@@ -46,22 +44,16 @@ QString suggestedMarkdownFileName(const QString &title) {
     if (name.isEmpty()) {
         name = QString("lecture");
     }
-    if (QFileInfo(name).suffix().compare(QString("md"), Qt::CaseInsensitive) != 0) {
-        name += QString(".md");
+    if (QFileInfo(name).suffix().compare(QString("pdf"), Qt::CaseInsensitive) != 0) {
+        if (!QFileInfo(name).suffix().isEmpty()) {
+            name = QFileInfo(name).completeBaseName();
+        }
+        name += QString(".pdf");
     }
     return name;
 }
 
-QString suggestedPdfFileName(const QString &title) {
-    QString name = suggestedMarkdownFileName(title);
-    if (name.endsWith(QString(".md"), Qt::CaseInsensitive)) {
-        name.chop(3);
-    }
-    return name + QString(".pdf");
-}
-
-// Текст PDF -> Markdown: строки склеиваются в абзацы, заголовок = имя файла.
-QString markdownFromPdfText(const QString &title, const QString &text) {
+QString htmlFromPdfText(const QString &title, const QString &text) {
     QStringList paragraphs;
     QString current;
     const QStringList lines = text.split(QLatin1Char('\n'));
@@ -89,11 +81,11 @@ QString markdownFromPdfText(const QString &title, const QString &text) {
         paragraphs << current;
     }
 
-    QString markdown = QString("# %1\n\n").arg(title);
+    QString html = QString("<h1>%1</h1>").arg(title.toHtmlEscaped());
     for (const QString &paragraph : paragraphs) {
-        markdown += paragraph + QString("\n\n");
+        html += QString("<p>%1</p>").arg(paragraph.toHtmlEscaped());
     }
-    return markdown;
+    return html;
 }
 
 #ifdef CRYPTOMATH_HAS_PDF
@@ -130,35 +122,23 @@ TheoryPage::TheoryPage(User user, QWidget *parent)
 
     const bool isTeacher = mUser.role == UserRole::Teacher;
 
-    mImportButton = new QPushButton(QString("Импортировать .md…"), this);
+    mImportButton = new QPushButton(QString("Импортировать PDF…"), this);
     mImportButton->setObjectName(QString("primaryButton"));
-    mImportPdfButton = new QPushButton(QString("Импортировать PDF…"), this);
-    mImportPdfButton->setObjectName(QString("secondaryButton"));
-    mEditButton = new QPushButton(QString("Редактировать…"), this);
-    mEditButton->setObjectName(QString("secondaryButton"));
-    mExportButton = new QPushButton(QString("Экспортировать .md…"), this);
-    mExportButton->setObjectName(QString("secondaryButton"));
-    mExportPdfButton = new QPushButton(QString("Экспортировать PDF…"), this);
-    mExportPdfButton->setObjectName(QString("secondaryButton"));
+    mExportButton = new QPushButton(QString("Экспортировать PDF…"), this);
+    mExportButton->setObjectName(QString("primaryButton"));
 
-    for (QPushButton *button : {mImportButton, mImportPdfButton, mEditButton,
-                                mExportButton, mExportPdfButton}) {
-        button->setVisible(isTeacher);
-    }
-    mEditButton->setEnabled(false);
+    mImportButton->setVisible(isTeacher);
+    mExportButton->setVisible(isTeacher);
     mExportButton->setEnabled(false);
-    mExportPdfButton->setEnabled(false);
 #ifndef CRYPTOMATH_HAS_PDF
-    mImportPdfButton->setEnabled(false);
-    mImportPdfButton->setToolTip(
+    mImportButton->setEnabled(false);
+    mImportButton->setToolTip(
         QString("Сборка выполнена без модуля Qt PDF — импорт PDF недоступен."));
 #endif
+
     toolbar->addWidget(mFeedback, 1);
     toolbar->addWidget(mImportButton);
-    toolbar->addWidget(mImportPdfButton);
-    toolbar->addWidget(mEditButton);
     toolbar->addWidget(mExportButton);
-    toolbar->addWidget(mExportPdfButton);
     root->addLayout(toolbar);
 
     auto *splitter = new QSplitter(this);
@@ -172,24 +152,40 @@ TheoryPage::TheoryPage(User user, QWidget *parent)
     splitter->setStretchFactor(1, 1);
     root->addWidget(splitter, 1);
 
-    connect(mImportButton, &QPushButton::clicked,
-            this, [this] { importLesson(); });
-    connect(mImportPdfButton, &QPushButton::clicked,
-            this, [this] { importPdfLesson(); });
-    connect(mEditButton, &QPushButton::clicked, this, [this] { editLesson(); });
-
     connect(mTopics, &QListWidget::currentRowChanged,
             this, [this](int row) {
                 loadTopic(row);
-                const bool teacher = mUser.role == UserRole::Teacher;
-                mExportButton->setEnabled(teacher && row >= 0);
-                mExportPdfButton->setEnabled(teacher && row >= 0);
-                mEditButton->setEnabled(teacher && row >= 0);
+                mExportButton->setEnabled(mUser.role == UserRole::Teacher && row >= 0);
             });
+    connect(mImportButton, &QPushButton::clicked,
+            this, [this] { importPdfLesson(); });
     connect(mExportButton, &QPushButton::clicked,
-            this, [this] { exportLesson(); });
-    connect(mExportPdfButton, &QPushButton::clicked,
             this, [this] { exportPdfLesson(); });
+
+    // Редактор лекции: двойной клик или контекстное меню (только преподаватель)
+    connect(mTopics, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *) {
+        if (mUser.role == UserRole::Teacher) {
+            editLesson();
+        }
+    });
+    mTopics->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(mTopics, &QListWidget::customContextMenuRequested,
+            this, [this](const QPoint &point) {
+                if (mUser.role != UserRole::Teacher) {
+                    return;
+                }
+                QListWidgetItem *item = mTopics->itemAt(point);
+                if (!item) {
+                    return;
+                }
+                mTopics->setCurrentItem(item);
+                QMenu menu(this);
+                menu.addAction(QString("Редактировать лекцию…"), this, [this] { editLesson(); });
+                menu.addAction(QString("Экспортировать в PDF…"), this,
+                               [this] { exportPdfLesson(); });
+                menu.exec(mTopics->viewport()->mapToGlobal(point));
+            });
+
     refresh();
 }
 
@@ -201,8 +197,6 @@ void TheoryPage::refresh() {
         mLessons.clear();
         mBrowser->clear();
         mExportButton->setEnabled(false);
-        mEditButton->setEnabled(false);
-        mExportPdfButton->setEnabled(false);
     };
     QString error;
     if (!mRepository.ensureBuiltInLessons(error)) {
@@ -215,7 +209,9 @@ void TheoryPage::refresh() {
         return;
     }
     mFeedback->setObjectName(QString("hint"));
-    mFeedback->clear();
+    mFeedback->setText(mUser.role == UserRole::Teacher
+        ? QString("Двойной клик по лекции открывает редактор.")
+        : QString());
     mTopics->clear();
     for (const LessonRecord &lesson : mLessons) {
         mTopics->addItem(lesson.title);
@@ -225,142 +221,15 @@ void TheoryPage::refresh() {
     } else {
         mBrowser->clear();
         mExportButton->setEnabled(false);
-        mExportPdfButton->setEnabled(false);
     }
 }
 
-void TheoryPage::loadTopic(int row)
-{
+void TheoryPage::loadTopic(int row) {
     if (row < 0 || row >= static_cast<int>(mLessons.size())) {
         mBrowser->clear();
         return;
     }
-    mBrowser->setMarkdown(mLessons.at(static_cast<size_t>(row)).markdown);
-}
-
-void TheoryPage::importLesson()
-{
-    if (mUser.role != UserRole::Teacher) {
-        return;
-    }
-    const QString path = chooseMarkdownFile(
-        QString("Импорт лекции"), QString(), false);
-    if (path.isEmpty()) {
-        return;
-    }
-
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, QString("Импорт лекции"), file.errorString());
-        return;
-    }
-    const QByteArray bytes = file.read(maximumLectureBytes + 1);
-    if (file.error() != QFileDevice::NoError) {
-        QMessageBox::warning(this, QString("Импорт лекции"), file.errorString());
-        return;
-    }
-    if (bytes.isEmpty() || bytes.size() > maximumLectureBytes) {
-        QMessageBox::warning(this, QString("Импорт лекции"),
-                             QString("Файл должен быть непустым и не превышать 1 МиБ."));
-        return;
-    }
-    const QString markdown = QString::fromUtf8(bytes.constData(), bytes.size());
-    if (markdown.toUtf8() != bytes || bytes.contains('\0')) {
-        QMessageBox::warning(this, QString("Импорт лекции"),
-                             QString("Файл должен содержать корректный текст UTF-8."));
-        return;
-    }
-
-    const QString title = QFileInfo(path).completeBaseName().trimmed();
-    const QString importError = mRepository.addImported(title, markdown, mUser.id);
-    if (!importError.isEmpty()) {
-        QMessageBox::warning(this, QString("Импорт лекции"), importError);
-        return;
-    }
-    refresh();
-    for (int row = mTopics->count() - 1; row >= 0; --row) {
-        if (mTopics->item(row)->text() == title) {
-            mTopics->setCurrentRow(row);
-            break;
-        }
-    }
-    QMessageBox::information(this, QString("Импорт лекции"),
-                             QString("Лекция импортирована и доступна учебной группе."));
-}
-
-void TheoryPage::editLesson()
-{
-    if (mUser.role != UserRole::Teacher) {
-        return;
-    }
-    const int row = mTopics->currentRow();
-    if (row < 0 || row >= static_cast<int>(mLessons.size())) {
-        QMessageBox::information(this, QString("Редактирование лекции"),
-                                 QString("Сначала выберите лекцию."));
-        return;
-    }
-
-    const LessonRecord &lesson = mLessons.at(static_cast<size_t>(row));
-    LessonEditorDialog dialog(lesson.title, lesson.markdown, this);
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-
-    const QString error = mRepository.updateLesson(lesson.id, dialog.lessonTitle(),
-                                                   dialog.markdown(), mUser.id);
-    if (!error.isEmpty()) {
-        QMessageBox::warning(this, QString("Редактирование лекции"), error);
-        return;
-    }
-
-    const QString title = dialog.lessonTitle();
-    refresh();
-    for (int index = 0; index < mTopics->count(); ++index) {
-        if (mTopics->item(index)->text() == title) {
-            mTopics->setCurrentRow(index);
-            break;
-        }
-    }
-    QMessageBox::information(this, QString("Редактирование лекции"),
-                             QString("Изменения сохранены и доступны учебной группе."));
-}
-
-void TheoryPage::exportLesson(){
-
-    if (mUser.role != UserRole::Teacher) {
-        return;
-    }
-    const int row = mTopics->currentRow();
-    if (row < 0 || row >= static_cast<int>(mLessons.size())) {
-        QMessageBox::information(this, QString("Экспорт лекции"),
-                                 QString("Сначала выберите лекцию."));
-        return;
-    }
-
-    const LessonRecord &lesson = mLessons.at(static_cast<size_t>(row));
-    QString path = chooseMarkdownFile(
-        QString("Экспорт лекции"), suggestedMarkdownFileName(lesson.title), true);
-    if (path.isEmpty()) {
-        return;
-    }
-    if (QFileInfo(path).suffix().isEmpty()) {
-        path += QString(".md");
-    }
-
-    QSaveFile file(path);
-    const QByteArray bytes = lesson.markdown.toUtf8();
-    if (!file.open(QIODevice::WriteOnly)) {
-        QMessageBox::warning(this, QString("Экспорт лекции"), file.errorString());
-        return;
-    }
-    if (file.write(bytes) != bytes.size() || !file.commit()) {
-        const QString error = file.errorString();
-        file.cancelWriting();
-        QMessageBox::warning(this, QString("Экспорт лекции"), error);
-        return;
-    }
-    QMessageBox::information(this, QString("Экспорт лекции"),
-                             QString("Лекция сохранена в файл:\n%1").arg(path));
+    mBrowser->setHtml(mLessons.at(static_cast<size_t>(row)).html);
 }
 
 void TheoryPage::importPdfLesson() {
@@ -371,11 +240,10 @@ void TheoryPage::importPdfLesson() {
     QMessageBox::information(
         this, QString("Импорт PDF"),
         QString("Эта сборка выполнена без модуля Qt PDF, поэтому импорт PDF недоступен.\n"
-                "Установите компонент Qt PDF (CMake: Qt6::Pdf) или сохраните текст лекции в .md."));
+                "Установите компонент Qt PDF (CMake: Qt6::Pdf)."));
     return;
 #else
-    const QString path = choosePdfFile(
-        QString("Импорт лекции из PDF"), QString(), false);
+    const QString path = choosePdfFile(QString("Импорт лекции из PDF"), QString(), false);
     if (path.isEmpty()) {
         return;
     }
@@ -395,15 +263,15 @@ void TheoryPage::importPdfLesson() {
     }
 
     const QString title = QFileInfo(path).completeBaseName().trimmed();
-    const QString markdown = markdownFromPdfText(title, text);
-    if (markdown.toUtf8().size() > maximumLectureBytes) {
+    const QString html = htmlFromPdfText(title, text);
+    if (html.toUtf8().size() > maximumLectureBytes) {
         QMessageBox::warning(this, QString("Импорт PDF"),
                              QString("Текст лекции превышает 1 МиБ. "
                                      "Разделите PDF на несколько частей."));
         return;
     }
 
-    const QString importError = mRepository.addImported(title, markdown, mUser.id);
+    const QString importError = mRepository.addImported(title, html, mUser.id);
     if (!importError.isEmpty()) {
         QMessageBox::warning(this, QString("Импорт PDF"), importError);
         return;
@@ -418,7 +286,7 @@ void TheoryPage::importPdfLesson() {
     QMessageBox::information(
         this, QString("Импорт PDF"),
         QString("Текст лекции извлечён из PDF и добавлен в библиотеку. "
-                "Проверьте разметку и при необходимости отредактируйте .md."));
+                "Форматирование можно поправить в редакторе (двойной клик по лекции)."));
 #endif
 }
 
@@ -464,7 +332,7 @@ bool TheoryPage::exportPdf(const LessonRecord &lesson, const QString &path, QStr
 
     QTextDocument document;
     document.setDefaultFont(font());
-    document.setMarkdown(lesson.markdown, QTextDocument::MarkdownDialectGitHub);
+    document.setHtml(lesson.html);
     document.print(&writer);
 
     QFile check(path);
@@ -475,31 +343,40 @@ bool TheoryPage::exportPdf(const LessonRecord &lesson, const QString &path, QStr
     return true;
 }
 
-QString TheoryPage::chooseMarkdownFile(const QString &title, const QString &defaultName,
-                                       bool forSaving) {
+void TheoryPage::editLesson() {
+    if (mUser.role != UserRole::Teacher) {
+        return;
+    }
+    const int row = mTopics->currentRow();
+    if (row < 0 || row >= static_cast<int>(mLessons.size())) {
+        QMessageBox::information(this, QString("Редактирование лекции"),
+                                 QString("Сначала выберите лекцию."));
+        return;
+    }
 
-    const QString dialogTitle = QString("%1 Markdown").arg(title);
-    QString path;
-    if (forSaving) {
-        path = QFileDialog::getSaveFileName(this, dialogTitle, defaultName,
-                                            QString("Markdown (*.md)"));
-    } else {
-        path = QFileDialog::getOpenFileName(this, dialogTitle, QString(),
-                                            QString("Markdown (*.md)"));
+    const LessonRecord &lesson = mLessons.at(static_cast<size_t>(row));
+    LessonEditorDialog dialog(lesson.title, lesson.html, this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
     }
-    if (path.isEmpty()) {
-        return QString();
+
+    const QString error = mRepository.updateLesson(lesson.id, dialog.lessonTitle(),
+                                                   dialog.html(), mUser.id);
+    if (!error.isEmpty()) {
+        QMessageBox::warning(this, QString("Редактирование лекции"), error);
+        return;
     }
-    const QString suffix = QFileInfo(path).suffix();
-    if (!suffix.isEmpty() && suffix.compare(QString("md"), Qt::CaseInsensitive) != 0) {
-        QString advice = QString("Выберите файл с расширением .md.");
-        if (forSaving) {
-            advice = QString("Укажите для файла расширение .md.");
+
+    const QString title = dialog.lessonTitle();
+    refresh();
+    for (int index = 0; index < mTopics->count(); ++index) {
+        if (mTopics->item(index)->text() == title) {
+            mTopics->setCurrentRow(index);
+            break;
         }
-        QMessageBox::warning(this, title, advice);
-        return QString();
     }
-    return path;
+    QMessageBox::information(this, QString("Редактирование лекции"),
+                             QString("Изменения сохранены и доступны учебной группе."));
 }
 
 QString TheoryPage::choosePdfFile(const QString &title, const QString &defaultName,
