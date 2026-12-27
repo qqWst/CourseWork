@@ -1,5 +1,5 @@
 #include "lessoneditordialog.h"
-
+#include <functional>
 #include <QDialogButtonBox>
 #include <QFontDatabase>
 #include <QHBoxLayout>

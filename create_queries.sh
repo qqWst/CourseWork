@@ -177,4 +177,11 @@ INSERT INTO assessment_answer (attempt_id, question_number, submitted_answer, is
 VALUES (?, ?, ?, ?)
 EOF
 
+cat > resources/queries/update_lesson.sql <<'EOF'
+UPDATE lesson
+   SET title = ?, content_md = ?, updated_at = CURRENT_TIMESTAMP
+ WHERE lesson_id = ?
+   AND EXISTS (SELECT 1 FROM app_user WHERE user_id = ? AND role = 'teacher')
+EOF
+
 echo "Готово. Создано файлов: $(ls resources/queries | wc -l)"

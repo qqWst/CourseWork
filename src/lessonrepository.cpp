@@ -20,8 +20,6 @@ struct BuiltInLesson {
     const char *resource;
 };
 
-// файлы из resources.qrc внедряются в исполняемый файл и открываются
-// как ":/lectures/...",текст markdown попадает в lesson.content_md.
 const BuiltInLesson builtInLessons[] = {
     {"algebra", "Алгебраические структуры", ":/lectures/algebra.md"},
     {"modular-arithmetic", "Сравнения по модулю", ":/lectures/modular_arithmetic.md"},
@@ -47,8 +45,7 @@ bool runLessonQuery(QSqlQuery &query, const QString &sql, const QVariantList &bi
 
 bool LessonRepository::ensureBuiltInLessons(QString &error) const {
     error.clear();
-    // сидирование всех пяти лекций идёт одной транзакцией. для каждого шага сохраняем
-    // ключ лекции, чтобы администратор видел где возникает ошибка
+
     QSqlDatabase database = Database::instance().connection();
     if (!database.transaction()) {
         error = Database::userMessage(database.lastError());
@@ -110,10 +107,12 @@ vector<LessonRecord> LessonRepository::list( QString &error) const {
 
     while (query.next()) {
         LessonRecord lesson;
-        lesson.title = query.value(0).toString();
-        lesson.markdown = query.value(1).toString();
+        lesson.id = query.value(0).toLongLong();
+        lesson.title = query.value(1).toString();
+        lesson.markdown = query.value(2).toString();
         result.push_back(std::move(lesson));
     }
+
     return result;
 }
 
@@ -139,7 +138,6 @@ QString LessonRepository::addImported(const QString &title, const QString &markd
         return error;
     }
 
-    // проверка role = 'teacher' в самом sql не дает возможности импортировать лекцию под чужим id
     QSqlQuery query(Database::instance().connection());
 
     if (!runLessonQuery(query, SqlQueryLoader::load(QString("insert_imported_lesson")),
@@ -151,5 +149,37 @@ QString LessonRepository::addImported(const QString &title, const QString &markd
         return error;
     }
      
+    return QString();
+}
+
+QString LessonRepository::updateLesson(qint64 lessonId, const QString &title,
+                                       const QString &markdown, qint64 teacherId) const {
+    const QString cleanTitle = title.trimmed();
+    const QByteArray content = markdown.toUtf8();
+
+    if (teacherId <= 0) {
+        return QString("Редактирование лекций доступно только преподавателю.");
+    }
+    if (lessonId <= 0) {
+        return QString("Лекция не выбрана.");
+    }
+    if (cleanTitle.isEmpty() || cleanTitle.size() > 200) {
+        return QString("Название лекции должно содержать от 1 до 200 символов.");
+    }
+    if (content.isEmpty() || content.size() > 1024 * 1024) {
+        return QString("Текст лекции должен быть непустым и не превышать 1 МиБ.");
+    }
+    if (content.contains('\0')) {
+        return QString("Текст лекции не может содержать нулевой байт.");
+    }
+    QSqlQuery query(Database::instance().connection());
+    QString error;
+    if (!runLessonQuery(query, SqlQueryLoader::load(QString("update_lesson")),
+                        {cleanTitle, markdown, lessonId, teacherId}, error)) {
+        return error;
+    }
+    if (query.numRowsAffected() != 1) {
+        return QString("Лекция не найдена или редактирование недоступно.");
+    }
     return QString();
 }

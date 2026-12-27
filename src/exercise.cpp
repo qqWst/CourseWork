@@ -257,6 +257,20 @@ public:
         return solution.steps;
     }
 
+    ExerciseKind kind() const override {
+        switch (mAlgorithm) {
+        case CryptoMath::Algorithm::Euclid:
+            return ExerciseKind::Euclid;
+        case CryptoMath::Algorithm::ModularInverse:
+            return ExerciseKind::ModularInverse;
+        case CryptoMath::Algorithm::ModularPower:
+            return ExerciseKind::ModularPower;
+        case CryptoMath::Algorithm::EulerTotient:
+            return ExerciseKind::EulerTotient;
+        }
+        return ExerciseKind::Euclid;
+    }
+
 private:
     CryptoMath::Algorithm mAlgorithm;
 };
@@ -460,6 +474,10 @@ public:
             return {"Не удалось вычислить цепную дробь."};
         }
         return steps;
+    }
+
+    ExerciseKind kind() const override {
+        return ExerciseKind::ContinuedFraction;
     }
 };
 

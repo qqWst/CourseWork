@@ -127,23 +127,25 @@ TheoryPage::TheoryPage(User user, QWidget *parent)
     mFeedback = new QLabel(this);
     mFeedback->setObjectName(QString("hint"));
     mFeedback->setWordWrap(true);
+
+    const bool isTeacher = mUser.role == UserRole::Teacher;
+
     mImportButton = new QPushButton(QString("Импортировать .md…"), this);
     mImportButton->setObjectName(QString("primaryButton"));
     mImportPdfButton = new QPushButton(QString("Импортировать PDF…"), this);
     mImportPdfButton->setObjectName(QString("secondaryButton"));
+    mEditButton = new QPushButton(QString("Редактировать…"), this);
+    mEditButton->setObjectName(QString("secondaryButton"));
     mExportButton = new QPushButton(QString("Экспортировать .md…"), this);
     mExportButton->setObjectName(QString("secondaryButton"));
     mExportPdfButton = new QPushButton(QString("Экспортировать PDF…"), this);
     mExportPdfButton->setObjectName(QString("secondaryButton"));
-        mEditButton = new QPushButton(QString("Редактировать…"), this);
-    mEditButton->setObjectName(QString("secondaryButton"));
-    mEditButton->setVisible(isTeacher);
-    mEditButton->setEnabled(false);
-    const bool isTeacher = mUser.role == UserRole::Teacher;
+
     for (QPushButton *button : {mImportButton, mImportPdfButton, mEditButton,
                                 mExportButton, mExportPdfButton}) {
         button->setVisible(isTeacher);
     }
+    mEditButton->setEnabled(false);
     mExportButton->setEnabled(false);
     mExportPdfButton->setEnabled(false);
 #ifndef CRYPTOMATH_HAS_PDF
@@ -170,13 +172,6 @@ TheoryPage::TheoryPage(User user, QWidget *parent)
     splitter->setStretchFactor(1, 1);
     root->addWidget(splitter, 1);
 
-    connect(mTopics, &QListWidget::currentRowChanged,
-            this, [this](int row) {
-                loadTopic(row);
-                const bool teacher = mUser.role == UserRole::Teacher;
-                mExportButton->setEnabled(teacher && row >= 0);
-                mExportPdfButton->setEnabled(teacher && row >= 0);
-            });
     connect(mImportButton, &QPushButton::clicked,
             this, [this] { importLesson(); });
     connect(mImportPdfButton, &QPushButton::clicked,

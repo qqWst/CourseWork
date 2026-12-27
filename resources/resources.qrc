@@ -30,5 +30,7 @@
         <file alias="queries/select_assignment_for_submit.sql">queries/select_assignment_for_submit.sql</file>
         <file alias="queries/insert_attempt.sql">queries/insert_attempt.sql</file>
         <file alias="queries/insert_answer.sql">queries/insert_answer.sql</file>
+                <file alias="queries/update_lesson.sql">queries/update_lesson.sql</file>
+        <file>queries/update_lesson.sql</file>
     </qresource>
 </RCC>
